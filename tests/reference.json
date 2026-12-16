@@ -1,0 +1,255 @@
+{
+ "dataset": {
+  "ok": true,
+  "dataset": "OpenNeuro ds000228 (public, CC0)",
+  "title": "MRI data of 3-12 year old children and adults during viewing of a short animated film",
+  "participants": 155,
+  "children": 122,
+  "adults": 33,
+  "child_ages": "3.5-12.3 years (mean 6.7)",
+  "task": "watched a short Pixar film (Partly Cloudy) in the scanner; fMRIPrep-preprocessed, MNI space",
+  "atlas": "MSDL: 39 regions in 12 networks (default mode, attention, salience, visual, motor, language\u2026)",
+  "scores": {
+   "age": "age in years",
+   "tom": "theory-of-mind score (proportion correct)",
+   "false_belief": "false-belief composite",
+   "wppsi": "WPPSI block design (raw)",
+   "kbit": "KBIT verbal IQ (raw)",
+   "dccs": "card sort (executive function)"
+  },
+  "citation": "Richardson H, Lisandrelli G, Riobueno-Naylor A, Saxe R (2018). Development of the social brain from age three to twelve years. Nature Communications 9:1027. OpenNeuro ds000228 v1.1.1, doi:10.18112/openneuro.ds000228.v1.1.1. License CC0.",
+  "note": "Public demo data. The dHCP thesis data is never used or shown in demo mode."
+ },
+ "groups": {
+  "ok": true,
+  "analysis": "children (n=122) vs adults (n=33)",
+  "edges_tested": 741,
+  "edges_significant_fdr05": 264,
+  "most_different": [
+   {
+    "regions": "L Par \u2194 L Front pol",
+    "t": -7.11,
+    "fdr_q": 0.0,
+    "stronger_in": "adults"
+   },
+   {
+    "regions": "L DLPFC \u2194 L Front pol",
+    "t": -6.68,
+    "fdr_q": 0.0,
+    "stronger_in": "adults"
+   },
+   {
+    "regions": "L LOC \u2194 Vis",
+    "t": -6.68,
+    "fdr_q": 0.0,
+    "stronger_in": "adults"
+   },
+   {
+    "regions": "Front DMN \u2194 L IPS",
+    "t": 6.81,
+    "fdr_q": 0.0,
+    "stronger_in": "children"
+   },
+   {
+    "regions": "Front DMN \u2194 R IPS",
+    "t": 6.54,
+    "fdr_q": 0.0,
+    "stronger_in": "children"
+   },
+   {
+    "regions": "Med DMN \u2194 R Ant IPS",
+    "t": 6.23,
+    "fdr_q": 0.0,
+    "stronger_in": "children"
+   },
+   {
+    "regions": "Med DMN \u2194 L LOC",
+    "t": 6.41,
+    "fdr_q": 0.0,
+    "stronger_in": "children"
+   },
+   {
+    "regions": "Med DMN \u2194 R LOC",
+    "t": 6.38,
+    "fdr_q": 0.0,
+    "stronger_in": "children"
+   }
+  ],
+  "within_network_mean": [
+   {
+    "network": "Ant IPS",
+    "children": 0.645,
+    "adults": 0.841
+   },
+   {
+    "network": "Aud",
+    "children": 0.685,
+    "adults": 0.913
+   },
+   {
+    "network": "Cing-Ins",
+    "children": 0.403,
+    "adults": 0.588
+   },
+   {
+    "network": "D Att",
+    "children": 0.714,
+    "adults": 0.785
+   },
+   {
+    "network": "DMN",
+    "children": 0.449,
+    "adults": 0.533
+   },
+   {
+    "network": "L V Att",
+    "children": 0.39,
+    "adults": 0.638
+   },
+   {
+    "network": "Language",
+    "children": 0.243,
+    "adults": 0.399
+   },
+   {
+    "network": "R V Att",
+    "children": 0.326,
+    "adults": 0.518
+   },
+   {
+    "network": "Salience",
+    "children": 0.564,
+    "adults": 0.625
+   },
+   {
+    "network": "Temporal",
+    "children": 0.608,
+    "adults": 0.88
+   },
+   {
+    "network": "Vis Sec",
+    "children": 0.663,
+    "adults": 0.871
+   }
+  ]
+ },
+ "age": {
+  "ok": true,
+  "analysis": "connectivity vs age, children 3-12 (n=122)",
+  "edges_tested": 741,
+  "edges_significant_fdr05": 87,
+  "strongest": [
+   {
+    "regions": "Motor \u2194 Cing",
+    "spearman_r": 0.524,
+    "fdr_q": 0.0
+   },
+   {
+    "regions": "R STS \u2194 R Ins",
+    "spearman_r": 0.467,
+    "fdr_q": 0.0
+   },
+   {
+    "regions": "L STS \u2194 R Ant IPS",
+    "spearman_r": 0.443,
+    "fdr_q": 0.0001
+   },
+   {
+    "regions": "R DMN \u2194 Motor",
+    "spearman_r": -0.382,
+    "fdr_q": 0.0026
+   },
+   {
+    "regions": "L STS \u2194 L Ant IPS",
+    "spearman_r": 0.376,
+    "fdr_q": 0.0026
+   },
+   {
+    "regions": "L DLPFC \u2194 L Front pol",
+    "spearman_r": 0.375,
+    "fdr_q": 0.0026
+   },
+   {
+    "regions": "L Par \u2194 V ACC",
+    "spearman_r": 0.372,
+    "fdr_q": 0.0027
+   },
+   {
+    "regions": "Motor \u2194 R Front pol",
+    "spearman_r": -0.367,
+    "fdr_q": 0.0027
+   }
+  ]
+ },
+ "predict_age": {
+  "ok": true,
+  "target": "age in years",
+  "n": 155,
+  "who": "everyone",
+  "age_controlled": false,
+  "pearson_r_predicted_vs_actual": 0.732,
+  "mean_absolute_error": 3.905,
+  "permutation_p": 0.0099,
+  "model": "ridge regression, 5-fold cross-validation, 741 connections"
+ },
+ "predict_tom": {
+  "ok": true,
+  "target": "theory-of-mind score (proportion correct)",
+  "n": 122,
+  "who": "children 3-12",
+  "age_controlled": true,
+  "pearson_r_predicted_vs_actual": 0.034,
+  "r_without_age_control": 0.568,
+  "mean_absolute_error": 0.099,
+  "permutation_p": 0.2079,
+  "model": "ridge regression, 5-fold cross-validation, 741 connections"
+ },
+ "predict_false_belief": {
+  "ok": true,
+  "target": "false-belief composite",
+  "n": 122,
+  "who": "children 3-12",
+  "age_controlled": true,
+  "pearson_r_predicted_vs_actual": 0.202,
+  "r_without_age_control": 0.488,
+  "mean_absolute_error": 0.994,
+  "permutation_p": 0.0198,
+  "model": "ridge regression, 5-fold cross-validation, 741 connections"
+ },
+ "predict_wppsi": {
+  "ok": true,
+  "target": "WPPSI block design (raw)",
+  "n": 30,
+  "who": "children 3-12",
+  "age_controlled": true,
+  "pearson_r_predicted_vs_actual": -0.43,
+  "r_without_age_control": -0.518,
+  "mean_absolute_error": 3.015,
+  "permutation_p": 0.9604,
+  "model": "ridge regression, 5-fold cross-validation, 741 connections"
+ },
+ "predict_kbit": {
+  "ok": true,
+  "target": "KBIT verbal IQ (raw)",
+  "n": 91,
+  "who": "children 3-12",
+  "age_controlled": true,
+  "pearson_r_predicted_vs_actual": -0.214,
+  "r_without_age_control": 0.353,
+  "mean_absolute_error": 4.469,
+  "permutation_p": 0.9307,
+  "model": "ridge regression, 5-fold cross-validation, 741 connections"
+ },
+ "predict_dccs": {
+  "ok": true,
+  "target": "card sort (executive function)",
+  "n": 64,
+  "who": "children 3-12",
+  "age_controlled": true,
+  "pearson_r_predicted_vs_actual": -0.008,
+  "r_without_age_control": -0.327,
+  "mean_absolute_error": 0.524,
+  "permutation_p": 0.3069,
+  "model": "ridge regression, 5-fold cross-validation, 741 connections"
+ }
+}

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Neurelle demo</title>
+<meta name="description" content="Ask questions of public brain-imaging data and run real permutation tests on a small simulated cluster, all in your browser.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<nav id="nav" aria-label="Sections">
+  <a class="brand" href="#chat"><img src="icon.svg" alt="" width="28" height="28"><span>Neurelle <small>demo</small></span></a>
+  <div class="links">
+    <a href="#chat">Chat</a><a href="#cluster">Cluster</a><a href="#data">Data</a><a href="#brain">Brain</a><a href="#how">How it works</a>
+  </div>
+  <a class="mini" href="#cluster" aria-label="Open the cluster"><span id="mini"></span></a>
+</nav>
+<main>
+  <section id="chat" hidden>
+    <div id="log" aria-live="polite"><p class="muted">Loading the public datasets…</p></div>
+    <div class="ask">
+      <div id="chips" class="chips"></div>
+      <form id="askform"><label class="sr" for="q">Ask a question</label><input id="q" autocomplete="off" placeholder="Ask about the demo data"><button class="go">Ask</button></form>
+      <p class="fine">Scripted demo: no language model runs here. Every number is computed in your browser from public data.</p>
+    </div>
+  </section>
+
+  <section id="cluster" hidden>
+    <header><h1>Mini cluster</h1><p>Two simulated nodes with 8 CPUs and 32 GB between them. The scheduler is a small copy of Slurm's rules. The jobs are real: each running task is a Web Worker doing the analysis on your device.</p></header>
+    <div id="nodes" class="nodes"></div>
+    <div id="alloc" class="alloc"></div>
+    <div class="two">
+      <form id="jobform" class="panel">
+        <h2>Submit a job</h2>
+        <label for="kind">Analysis</label>
+        <select id="kind"><option value="groups">Children vs adults, all 741 connections</option><option value="age">Change with age in children, all 741 connections</option><option value="predict">Predict a score from connectivity</option></select>
+        <div id="targetrow"><label for="target">Score to predict</label><select id="target"></select></div>
+        <div class="grid2">
+          <div><label for="array">Array tasks</label><input id="array" type="number" min="1" max="32" value="16"></div>
+          <div><label for="perms">Shuffles per task</label><input id="perms" type="number" min="10" max="50000" value="20000"></div>
+          <div><label for="mem">Memory per task (GB)</label><input id="mem" type="number" min="1" max="64" value="2"></div>
+          <div><label for="time">Time limit (M:SS)</label><input id="time" value="1:00"></div>
+        </div>
+        <p id="formerr" class="err" role="alert"></p>
+        <button class="go">Submit job</button>
+        <p class="fine">Try 8 GB per task to see memory, not CPUs, hold up the queue. Try a 0:01 limit to see a timeout.</p>
+      </form>
+      <div class="panel"><h2>Job script</h2><pre id="script"></pre></div>
+    </div>
+    <div class="panel"><h2>Queue</h2><div id="queue"></div></div>
+    <div id="jobview"></div>
+  </section>
+
+  <section id="data" hidden>
+    <header><h1>Data</h1><p>Three public sources, reduced to what a browser needs. No private or thesis data is here.</p></header>
+    <div class="panel"><div class="scroll"><table class="stack"><thead><tr><th>Dataset</th><th>What it is</th><th>In this demo</th><th>License</th></tr></thead><tbody>
+      <tr><td data-l="Dataset"><a href="https://openneuro.org/datasets/ds000228">OpenNeuro ds000228</a></td><td data-l="What it is">fMRI of 122 children and 33 adults watching a short film, with cognitive scores</td><td data-l="In this demo">Connectivity, ages, scores and one defaced scan</td><td data-l="License">CC0</td></tr>
+      <tr><td data-l="Dataset"><a href="https://doi.org/10.1101/251512">dHCP volumetric atlas</a></td><td data-l="What it is">Average newborn brain, week by week (Schuh et al. 2018)</td><td data-l="In this demo">Structure volumes, 36 to 44 weeks</td><td data-l="License">CC BY 4.0</td></tr>
+      <tr><td data-l="Dataset"><a href="https://doi.org/10.1007/978-3-642-22092-0_46">MSDL atlas</a></td><td data-l="What it is">39 brain regions (Varoquaux et al. 2011)</td><td data-l="In this demo">Region and network names only</td><td data-l="License">Cited, not redistributed</td></tr>
+    </tbody></table></div></div>
+    <div class="panel"><h2>Count participants</h2>
+      <div class="controls"><div><label for="by">Group by</label><select id="by"><option value="group">Child or adult</option><option value="sex">Sex</option><option value="ageyear">Age in years</option></select></div>
+      <div><label for="who">Who</label><select id="who"><option value="all">Everyone</option><option value="child">Children</option><option value="adult">Adults</option></select></div></div>
+      <pre id="sql"></pre><div id="counts"></div></div>
+    <div class="panel"><h2>Scores and age in children</h2>
+      <div class="controls"><div><label for="score">Score</label><select id="score"></select></div></div>
+      <div id="scorechart"></div></div>
+  </section>
+
+  <section id="brain" hidden>
+    <header><h1>Brain</h1><p>One public T1-weighted scan (ds000228, sub-pixar092) at 2 mm. The face was removed by the dataset's authors. Click a slice to move the crosshair.</p></header>
+    <div class="slices" id="slices"></div>
+    <p class="fine">For demonstration only. Not for diagnosis.</p>
+    <div class="panel"><h2>How newborn structures grow</h2>
+      <div class="controls"><div><label for="struct">Structure</label><select id="struct"></select></div></div>
+      <div id="growth"></div></div>
+  </section>
+
+  <section id="how" hidden>
+    <header><h1>How it works</h1><p>Neurelle takes a question in plain English, picks a tool, runs the analysis where the data lives and explains the result, including when the answer is "this could be chance".</p></header>
+    <ol class="flow"><li><b>Ask</b><span>A question in plain English</span></li><li><b>Look up</b><span>Find the right data in a file catalog</span></li><li><b>Propose</b><span>Show the job script before it runs</span></li><li><b>Compute</b><span>Queue it on the cluster as an array job</span></li><li><b>Explain</b><span>Numbers, a figure and the caveats</span></li></ol>
+    <div class="panel"><div class="scroll"><table class="stack"><thead><tr><th>Part</th><th>In this demo</th><th>In the full app</th></tr></thead><tbody>
+      <tr><td data-l="Part">Understanding questions</td><td data-l="In this demo">Five scripted questions, matched by keyword</td><td data-l="In the full app">Claude and local open models choose from a large set of tools</td></tr>
+      <tr><td data-l="Part">Cluster</td><td data-l="In this demo">Simulated scheduler, real work in Web Workers</td><td data-l="In the full app">Slurm jobs on a university research cluster</td></tr>
+      <tr><td data-l="Part">Analysis</td><td data-l="In this demo">JavaScript, tested against the Python version</td><td data-l="In the full app">Python: NumPy, SciPy, scikit-learn, nilearn</td></tr>
+      <tr><td data-l="Part">Data</td><td data-l="In this demo">Public datasets only</td><td data-l="In the full app">A large neonatal imaging study under a data-use agreement</td></tr>
+      <tr><td data-l="Part">Privacy</td><td data-l="In this demo">Nothing you type leaves this page</td><td data-l="In the full app">Runs on the researcher's own computer</td></tr>
+    </tbody></table></div></div>
+    <div class="panel prose"><h2>How the statistics work</h2>
+      <p>Each job shuffles the labels thousands of times and repeats the whole analysis. If the real result beats nearly every shuffled one, it is unlikely to be luck.</p>
+      <p>For the two connection-by-connection tests, each shuffle keeps only its strongest result out of all 741. A real connection has to beat that, which corrects for testing so many at once.</p>
+      <p>Prediction uses ridge regression with 5-fold cross-validation. For every score except age itself, age is removed first, using the training group only. Otherwise the model could score well just by noticing who is older.</p></div>
+  </section>
+</main>
+<div id="tip" role="status" hidden></div>
+<noscript>This demo needs JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
