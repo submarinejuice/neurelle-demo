@@ -11,20 +11,12 @@
 </head>
 <body>
 <nav id="nav" aria-label="Sections">
-  <a class="brand" href="#chat"><img src="icon.svg" alt="" width="28" height="28"><span>Neurelle <small>demo</small></span></a>
+  <a class="brand" href="#brain"><img src="icon.svg" alt="" width="28" height="28"><span>Neurelle <small>demo</small></span></a>
   <div class="links" id="links"></div>
   <label class="sr" for="jump">Go to</label><select id="jump"></select>
   <a class="mini" href="#cluster" aria-label="Open the cluster"><span id="mini"></span></a>
 </nav>
 <main>
-  <section id="chat" hidden>
-    <div id="log" aria-live="polite"><p class="muted">Loading the public datasets…</p></div>
-    <div class="ask">
-      <div id="chips" class="chips"></div>
-      <form id="askform"><label class="sr" for="q">Ask a question</label><input id="q" autocomplete="off" placeholder="Ask about the data, or type / for commands" list="cmds"><datalist id="cmds"></datalist><button class="go">Ask</button></form>
-      <p class="fine">Scripted demo: no language model runs here. Numbers are computed in your browser from public data.</p>
-    </div>
-  </section>
 
   <section id="cluster" hidden>
     <header><h1>Mini cluster</h1><p>Two simulated nodes with 8 CPUs and 32 GB between them. The scheduler is a small copy of Slurm's rules. The jobs are real: each running task is a Web Worker doing the analysis on your device.</p></header>
@@ -68,12 +60,18 @@
       <div id="scorechart"></div></div>
   </section>
 
-  <section id="brain" hidden>
-    <header><h1>Brain</h1><p>One public T1-weighted scan (ds000228, sub-pixar092) at 2 mm. The face was removed by the dataset's authors. Click a slice to move the crosshair.</p></header>
-    <div class="slices" id="slices"></div>
-    <p class="fine">For demonstration only. Not for diagnosis.</p>
-    <div class="two"><div class="panel"><h2>Newborn brain in 3D</h2><label for="atlasgroup">Show</label><select id="atlasgroup"></select><canvas id="atlas3d" class="gl" aria-label="3D newborn brain atlas. Arrow keys turn it."></canvas><p id="atlasinfo" class="muted" role="status">Loading the atlas…</p></div>
-    <div class="panel"><h2>Connectome in 3D</h2><label for="netkind">Show</label><select id="netkind"><option value="diff">Adults minus children</option><option value="child">Children, average</option><option value="adult">Adults, average</option></select><canvas id="net3d" class="gl" aria-label="3D connectome. Arrow keys turn it."></canvas><label for="netn">Connections drawn</label><input id="netn" type="range" min="5" max="150" value="45"><p id="nettext" class="muted">Blue: stronger in adults. Pink: stronger in children.</p></div></div>
+  <section id="brain" class="stage" hidden>
+    <header class="strip"><h1>Brain viewer</h1><span class="pill pub">Public data</span><p>Newborn atlas (dHCP) and a child's scan (ds000228)</p><a class="askme" href="#chat">Ask a question</a><button id="spin" class="small" aria-pressed="true">Pause spin</button></header>
+    <div class="views">
+      <div class="view"><canvas id="atlas3d" class="gl" aria-label="3D newborn brain atlas. Arrow keys turn it."></canvas>
+        <div class="vh"><b>Newborn brain, 40 weeks</b><span id="atlasinfo" role="status">Loading the atlas…</span></div>
+        <div id="atlasgroup" class="lobes" role="group" aria-label="Show one part of the brain"></div></div>
+      <div class="view"><canvas id="net3d" class="gl" aria-label="3D connectome. Arrow keys turn it."></canvas>
+        <div class="vh"><b>Connectome</b><label class="sr" for="netkind">Connections to show</label><select id="netkind"><option value="diff">Adults minus children</option><option value="child">Children, average</option><option value="adult">Adults, average</option></select></div>
+        <div class="vf"><p id="nettext">Blue: stronger in adults. Pink: stronger in children.</p><label for="netn">Connections drawn</label><input id="netn" type="range" min="5" max="150" value="60"></div></div>
+      <div class="slices" id="slices"></div>
+    </div>
+    <p class="fine">The scan is ds000228 sub-pixar092 at 2 mm, with the face removed by the dataset's authors. Click or drag a slice to move the crosshair. For demonstration only, not for diagnosis.</p>
     <div class="panel"><h2>How newborn structures grow</h2>
       <div class="controls"><div><label for="struct">Structure</label><select id="struct"></select></div></div>
       <div id="growth"></div></div>
@@ -107,6 +105,15 @@
       <p>Prediction uses ridge regression with 5-fold cross-validation. For every score except age itself, age is removed first, using the training group only. Otherwise the model could score well just by noticing who is older.</p></div>
   </section>
 </main>
+<aside id="chat" aria-label="Chat">
+  <div class="dockhead"><img src="icon.svg" alt="" width="24" height="24"><b>Ask Neurelle</b><span class="pill">Scripted demo</span></div>
+  <div id="log" aria-live="polite" tabindex="0" aria-label="Conversation"><p class="muted">Loading the public datasets…</p></div>
+  <div class="ask">
+    <div id="chips" class="chips"></div>
+    <form id="askform"><label class="sr" for="q">Ask a question</label><input id="q" autocomplete="off" placeholder="Ask, or type / for commands" list="cmds"><datalist id="cmds"></datalist><button class="go">Ask</button></form>
+    <p class="fine">No language model runs here. The numbers are computed in your browser from public data.</p>
+  </div>
+</aside>
 <div id="tip" role="status" hidden></div>
 <noscript>This demo needs JavaScript.</noscript>
 <script type="module" src="js/app.js"></script>

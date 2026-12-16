@@ -157,22 +157,23 @@ const scoreChart = (k, w) => { const p = kidsWith(k), x = p.map(q => q.years), y
 const growthChart = (s, w) => growthLine({ w, xs: atlas.weeks, ys: s.mm3.map(v => v / 1000), xlab: "Postmenstrual age (weeks)", ylab: "Volume, left + right (cm³)", label: `${s.name} volume from 36 to 44 weeks`, tip: (x, y) => `Week ${x}\n${num(y)} cm³` });
 
 const QUESTIONS = [
-  { q: "How many children and adults are in the dataset?", m: /how many|participants|people|count/i, go: () => {
+  { q: "How many children and adults are in the dataset?", s: "Who is in the data?", m: /how many|participants|people|count/i, go: () => {
     const g = k => D.people.filter(p => p.group === k), range = a => { const y = a.map(p => p.years); return `${num(Math.min(...y), 1)} to ${num(Math.max(...y), 1)}`; };
     return { steps: ["Searched the participant table <code>ds000228</code>"], body: () => `<p>There are <b>${D.people.length} people</b>: ${g("child").length} children and ${g("adult").length} adults. Everyone watched the same short film in the scanner.</p>` + `<div class="card">${table(["Group", "People", "Age range (years)", "Mean age"], ["child", "adult"].map(k => [k === "child" ? "Children" : "Adults", g(k).length, range(g(k)), num(mean(g(k).map(p => p.years)), 1)]))}</div>` };
   } },
-  { q: "Can brain connectivity predict theory of mind, beyond age?", m: /predict|beyond|machine|model/i, job: { kind: "predict", target: "tom", array: 16, perms: 250, mem: 2, time: 60 },
+  { q: "Can brain connectivity predict theory of mind, beyond age?", s: "Predict a score", m: /predict|beyond|machine|model/i, job: { kind: "predict", target: "tom", array: 16, perms: 250, mem: 2, time: 60 },
     plan: "This needs the cluster. I'll train a model on 741 brain connections to guess each child's theory-of-mind score, with age removed first. Then I'll repeat it with the scores shuffled to see what chance looks like." },
-  { q: "Which connections differ between children and adults?", m: /differ|compare|versus|\bvs\b|connect/i, job: { kind: "groups", array: 16, perms: 20000, mem: 2, time: 60 },
+  { q: "Which connections differ between children and adults?", s: "Children vs adults", m: /differ|compare|versus|\bvs\b|connect/i, job: { kind: "groups", array: 16, perms: 20000, mem: 2, time: 60 },
     plan: "This needs the cluster. I'll compare all 741 connections, then shuffle who counts as a child or an adult thousands of times to find out how big a difference chance alone can produce." },
-  { q: "Run three analyses in parallel and combine them", m: /parallel|three|agents|team|combine/i, team: [["groups", "", "Which connections differ between children and adults?"], ["age", "", "Which connections change with age in children?"], ["predict", "false_belief", "Can connectivity predict false-belief understanding, beyond age?"]],
+  { q: "Run three analyses in parallel and combine them", s: "Three workers at once", m: /parallel|three|agents|team|combine/i, team: [["groups", "", "Which connections differ between children and adults?"], ["age", "", "Which connections change with age in children?"], ["predict", "false_belief", "Can connectivity predict false-belief understanding, beyond age?"]],
     plan: "I'll give three workers one question each. They share the mini cluster, work at the same time and report back, and I'll combine their answers." },
-  { q: "Does theory of mind improve with age?", m: /theory of mind|tom\b|older|improve|\bage\b/i, go: () => {
+  { q: "Does theory of mind improve with age?", s: "Theory of mind by age", m: /theory of mind|tom\b|older|improve|\bage\b/i, go: () => {
     const p = kidsWith("tom"), r = spearman(p.map(q => q.years), p.map(q => q.tom));
     return { steps: ["Joined ages and scores for the children", "Computed a rank correlation"], body: w => `<p><b>Yes.</b> Across ${p.length} children aged 3 to 12, older children score higher (Spearman r = ${num(r)}). That is why later analyses remove age first.</p><figure><figcaption>Theory-of-mind score by age</figcaption>${scoreChart("tom", Math.min(w, 620))}</figure><p class="fine">These are different children at each age, not the same children over time.</p>` };
   } },
-  { q: "How much does a newborn's hippocampus grow from 36 to 44 weeks?", m: /hippocamp|newborn|grow|week|atlas/i, go: () => {
+  { q: "How much does a newborn's hippocampus grow from 36 to 44 weeks?", s: "Newborn hippocampus", m: /hippocamp|newborn|grow|week|atlas/i, go: () => {
     const s = atlas.structures.find(x => x.name === "Hippocampus"), a = s.mm3[0], b = s.mm3.at(-1);
+    stage("brain"); panels.three.group("Hippocampus & amygdala");
     return { steps: ["Looked up the hippocampus in the dHCP volumetric atlas"], body: w => `<p><b>About ${Math.round((b / a - 1) * 100)}%</b>, from ${num(a / 1000)} to ${num(b / 1000)} cm³ with both sides added together.</p><figure><figcaption>Hippocampus volume in the average newborn brain</figcaption>${growthChart(s, Math.min(w, 620))}</figure><p class="fine">These come from an average brain for each week, not from following individual babies.</p>` };
   } },
 ];
@@ -189,7 +190,9 @@ function ask(text) {
   else if (hit.team) Object.assign(m, { team: hit.team.map(([kind, target, brief]) => ({ brief, spec: { kind, target, name: jobName(kind, target), array: 4, perms: kind === "predict" ? 250 : 20000, mem: 2, time: 60 } })), plan: hit.plan, steps: ["Wrote a brief for each worker"], phase: "team" });
   else { const t = performance.now(); Object.assign(m, hit.go()); log("catalog.query", text, performance.now() - t); }
   msgs.push(m); draw();
-  $("log").lastElementChild?.previousElementSibling?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+  const mine = $("log").lastElementChild?.previousElementSibling; if (!mine) return;
+  if (wide.matches) $("log").scrollTop += mine.getBoundingClientRect().top - $("log").getBoundingClientRect().top - 12;
+  else mine.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 }
 function botHTML(m, w) {
   let steps = (m.steps || []).map(s => `<li>${s}</li>`), h = m.plan ? `<p>${m.plan}</p>` : "";
@@ -231,14 +234,18 @@ function drawData() {
   const k = $("score").value, p = kidsWith(k), x = p.map(q => q.years), y = p.map(q => q[k]);
   patch($("scorechart"), `<p>${p.length} children have this score. Its rank correlation with age is ${num(spearman(x, y))}${p.length < 40 ? ". That is a small group, so the number is uncertain." : "."}</p>` + scoreChart(k, Math.min(680, $("scorechart").clientWidth)));
 }
+const fit = (a, w, h) => { const W = scan.shape[a.u], H = scan.shape[a.v], k = Math.min(w / W, h / H); return { k, x: (w - W * k) / 2, y: (h - H * k) / 2 }; }, sheets = [];
 const AXES = [{ name: "Side view", u: 1, v: 2, s: 0 }, { name: "Front view", u: 0, v: 2, s: 1 }, { name: "Top view", u: 0, v: 1, s: 2 }];
 let at;
 function drawSlices() {
   const [nx, ny] = scan.shape;
   AXES.forEach((a, i) => {
-    const c = $("cv" + i), W = scan.shape[a.u], H = scan.shape[a.v], g = c.getContext("2d"), im = g.createImageData(W, H), p = [0, 0, 0]; p[a.s] = at[a.s];
+    const c = $("cv" + i), W = scan.shape[a.u], H = scan.shape[a.v], d = Math.min(2, devicePixelRatio || 1), w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d); if (!w) return;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const sheet = sheets[i] ??= Object.assign(document.createElement("canvas"), { width: W, height: H }), o2 = sheet.getContext("2d"), im = o2.createImageData(W, H), p = [0, 0, 0], g = c.getContext("2d"), f = fit(a, w, h); p[a.s] = at[a.s];
     for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) { p[a.u] = u; p[a.v] = H - 1 - v; const x = scan.vox[p[0] + nx * (p[1] + ny * p[2])], o = (v * W + u) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = x; im.data[o + 3] = 255; }
-    g.putImageData(im, 0, 0); g.fillStyle = "rgba(52,211,153,.55)"; g.fillRect(at[a.u], 0, 1, H); g.fillRect(0, H - 1 - at[a.v], W, 1);
+    o2.putImageData(im, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = "high"; g.drawImage(sheet, f.x, f.y, W * f.k, H * f.k);
+    g.fillStyle = "rgba(52,211,153,.7)"; g.fillRect(Math.round(f.x + (at[a.u] + .5) * f.k), 0, d, h); g.fillRect(0, Math.round(f.y + (H - .5 - at[a.v]) * f.k), w, d);
     $("sl" + i).value = at[a.s];
   });
 }
@@ -248,7 +255,8 @@ function drawGrowth() {
 }
 
 // ── Page wiring ─────────────────────────────────────────────────────────────
-const NAV = [["", [["chat", "Chat"], ["abilities", "All abilities"]]], ["Research", [["papers", "Papers"], ["research", "Deep Research"], ["notes", "Notes and graph"]]], ["Data", [["data", "Datasets"], ["cohort", "Cohort"], ["brain", "Brain"], ["models", "Model shop"]]], ["Compute", [["cluster", "Cluster"], ["notebook", "Notebook"]]], ["Workspace", [["planner", "Calendar and tickets"], ["memory", "Memory"], ["activity", "Activity"], ["code", "Code and GitHub"], ["how", "How it works"]]]];
+const NAV = [["", [["brain", "Brain viewer"], ["chat", "Chat"], ["abilities", "All abilities"]]], ["Research", [["papers", "Papers"], ["research", "Deep Research"], ["notes", "Notes and graph"]]], ["Data", [["data", "Datasets"], ["cohort", "Cohort"], ["models", "Model shop"]]], ["Compute", [["cluster", "Cluster"], ["notebook", "Notebook"]]], ["Workspace", [["planner", "Calendar and tickets"], ["memory", "Memory"], ["activity", "Activity"], ["code", "Code and GitHub"], ["how", "How it works"]]]];
+const ICONS = { brain: "M12 5a3 3 0 0 0-6 1 4 4 0 0 0-2 6 4 4 0 0 0 2 6 3 3 0 0 0 6 1zM12 5a3 3 0 0 1 6 1 4 4 0 0 1 2 6 4 4 0 0 1-2 6 3 3 0 0 1-6 1M8 10h1M15 14h1", chat: "M4 5h16v11H10l-5 4v-4H4z", abilities: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", papers: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", research: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5M8 11h6M11 8v6", notes: "M6 6h.01M18 9h.01M9 18h.01M6 6l12 3-9 9z", data: "M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0", cohort: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 19c0-6 12-6 12 0M16 11a3 3 0 0 0 0-6M18 14c2 1 3 3 3 5", models: "M4 20V10M10 20V4M16 20v-8M21 20H3", cluster: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01", notebook: "M6 3h13v18H6zM3 8h5M3 16h5M11 9l2 2-2 2", planner: "M4 5h16v15H4zM4 10h16M9 3v4M15 3v4", memory: "M6 3h12v18l-6-4-6 4z", activity: "M3 12h4l3-8 4 16 3-8h4", code: "M8 7l-5 5 5 5M16 7l5 5-5 5", how: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.5 9.500c0-3 5-3 5 0 0 2-2.500 2-2.500 4M12 17h.01" };
 const PAGES = NAV.flatMap(([, l]) => l.map(([id]) => id)), COMMANDS = { graph: "notes", vault: "notes", nv: "brain", atlas: "brain", surf: "brain", shop: "models", norm: "cohort", calendar: "planner", tickets: "planner", errors: "activity", flow: "activity", agents: "activity", codegraph: "code", github: "code", toolmenu: "abilities", help: "abilities", datasets: "data" };
 function command(text) {
   const [, c, rest] = text.match(/^\/(\S*)\s*(.*)$/s) || [], name = c.toLowerCase(), to = COMMANDS[name] || (PAGES.includes(name) ? name : "");
@@ -257,27 +265,31 @@ function command(text) {
   if (name === "ticket" && rest) { panels.P.planner.addTicket(rest); location.hash = "planner"; return true; }
   if (!to) return false; location.hash = to; return true;
 }
-const page = () => PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "chat";
+const wide = matchMedia("(min-width:1100px)");       // wide screens keep the chat docked beside every page
+const page = () => { const h = location.hash.slice(1); return PAGES.includes(h) && !(h === "chat" && wide.matches) ? h : "brain"; };
+const stage = p => { if (wide.matches) location.hash = p; };
 function draw() {
   if (!D) return; const p = page();
-  if (p === "chat") drawChat(); else if (p === "cluster") drawCluster(now()); else if (p === "data") drawData(); else if (p === "brain") { drawSlices(); drawGrowth(); panels.three.show(); } else panels.P[p]?.draw?.($(p));
+  if (p === "chat" || wide.matches) drawChat();
+  if (p === "chat") ; else if (p === "cluster") drawCluster(now()); else if (p === "data") drawData(); else if (p === "brain") { drawSlices(); drawGrowth(); panels.three.show(); } else panels.P[p]?.draw?.($(p));
   const busy = cluster.nodes.reduce((s, n) => s + cluster.load(n).cpus, 0);
   patch($("mini"), Array.from({ length: 8 }, (_, i) => `<i${i < busy ? ' class="on"' : ""}></i>`).join("") + `<br>${busy} of 8 CPUs busy`);
 }
 function route(scroll = true) {
-  const p = page(); PAGES.forEach(x => { $(x).hidden = x !== p; });
+  const p = page(); PAGES.forEach(x => { $(x).hidden = x !== p && !(x === "chat" && wide.matches); }); document.querySelector("main").hidden = p === "chat";
   document.querySelectorAll(".links a").forEach(a => a.hash === "#" + p ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   $("jump").value = p; voice.stop();
-  if (scroll) scrollTo(0, 0); draw(); if (D) panels.P[p]?.show?.($(p));
+  if (scroll) { scrollTo(0, 0); document.querySelector("main").scrollTop = 0; } draw(); if (D) panels.P[p]?.show?.($(p));
 }
-addEventListener("hashchange", () => route());
+addEventListener("hashchange", () => { route(); if (location.hash === "#chat" && wide.matches) $("q").focus(); });
+wide.addEventListener("change", () => route(false));
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(draw, 120); });
 document.addEventListener("click", e => {
   const d = e.target.closest("button")?.dataset; if (!d) return;
   if (d.ask) ask(QUESTIONS[d.ask].q);
-  if (d.run) { const m = msgs[d.run]; try { m.job = submit(m.spec); m.phase = "run"; m.error = ""; } catch (err) { m.error = err.message; } draw(); }
+  if (d.run) { const m = msgs[d.run]; try { m.job = submit(m.spec); m.phase = "run"; m.error = ""; stage("cluster"); } catch (err) { m.error = err.message; } draw(); }
   if (d.decline) { msgs[d.decline].phase = "declined"; draw(); }
-  if (d.team) { const m = msgs[d.team]; try { m.team.forEach(t => { t.job = submit(t.spec); }); m.phase = "teamrun"; m.error = ""; } catch (err) { m.team.forEach(t => { if (t.job) { cluster.cancel(t.job, now()).forEach(x => kill(x, "cancelled")); t.job = null; } }); m.error = err.message; } draw(); }
+  if (d.team) { const m = msgs[d.team]; try { m.team.forEach(t => { t.job = submit(t.spec); }); m.phase = "teamrun"; m.error = ""; stage("cluster"); } catch (err) { m.team.forEach(t => { if (t.job) { cluster.cancel(t.job, now()).forEach(x => kill(x, "cancelled")); t.job = null; } }); m.error = err.message; } draw(); }
   if (d.goto) { selected = +d.goto; location.hash = "cluster"; setTimeout(() => $("job" + selected)?.scrollIntoView({ block: "start" }), 60); }
   if (d.save) { const j = cluster.jobs.find(x => x.id === +d.save), n = `Job ${j.id} ${j.name}`; saveNote(n, report(j)); panels.openNote(n); location.hash = "notes"; }
   if (d.say) { if (voice.on) voice.stop(); else { const p = [...log_el(d.say).querySelectorAll(":scope>p:not(.fine),:scope>div>p,:scope>ul:not(.steps) li")].map(x => x.textContent.trim()).filter(Boolean), why = voice.start(p); if (why) { tip.hidden = false; tip.textContent = why; tip.style.left = "16px"; tip.style.top = "16px"; } } }
@@ -301,7 +313,7 @@ $("jobform").addEventListener("submit", e => {
 
 const opts = (el, o) => { el.innerHTML = o.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(""); };
 async function load(path, as) { const r = await fetch(new URL("../data/" + path, import.meta.url)); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return r[as](); }
-$("links").innerHTML = NAV.map(([g, l]) => (g ? `<span class="navg">${g}</span>` : "") + l.map(([id, t]) => `<a href="#${id}">${t}</a>`).join("")).join("");
+$("links").innerHTML = NAV.map(([g, l]) => (g ? `<span class="navg">${g}</span>` : "") + l.map(([id, t]) => `<a href="#${id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[id]}"/></svg>${t}</a>`).join("")).join("");
 $("jump").innerHTML = NAV.map(([g, l]) => `<optgroup label="${g || "Start"}">${l.map(([id, t]) => `<option value="${id}">${t}</option>`).join("")}</optgroup>`).join("");
 $("jump").addEventListener("change", () => { location.hash = $("jump").value; });
 (async () => {
@@ -315,16 +327,17 @@ $("jump").addEventListener("change", () => { location.hash = $("jump").value; })
   opts($("struct"), atlas.structures.map(s => [s.name, s.name])); $("struct").value = "Hippocampus";
   for (const id of ["by", "who", "score"]) $(id).addEventListener("change", drawData);
   $("struct").addEventListener("change", drawGrowth);
-  $("slices").innerHTML = AXES.map((a, i) => `<div><canvas id="cv${i}" width="${scan.shape[a.u]}" height="${scan.shape[a.v]}" role="img" aria-label="${a.name} of the scan"></canvas><label for="sl${i}">${a.name}</label><input type="range" id="sl${i}" min="0" max="${scan.shape[a.s] - 1}"></div>`).join("");
+  $("slices").innerHTML = AXES.map((a, i) => `<div class="view"><canvas id="cv${i}" role="img" aria-label="${a.name} of the scan"></canvas><label class="vh" for="sl${i}"><b>${a.name}</b></label><input type="range" id="sl${i}" min="0" max="${scan.shape[a.s] - 1}"></div>`).join("");
   AXES.forEach((a, i) => {
     $("sl" + i).addEventListener("input", e => { at[a.s] = +e.target.value; drawSlices(); });
-    $("cv" + i).addEventListener("click", e => { const b = e.target.getBoundingClientRect(), W = scan.shape[a.u], H = scan.shape[a.v]; at[a.u] = Math.min(W - 1, Math.max(0, Math.floor((e.clientX - b.left) / b.width * W))); at[a.v] = Math.min(H - 1, Math.max(0, H - 1 - Math.floor((e.clientY - b.top) / b.height * H))); drawSlices(); });
+    const move = e => { const b = e.target.getBoundingClientRect(), f = fit(a, b.width, b.height), W = scan.shape[a.u], H = scan.shape[a.v]; at[a.u] = Math.min(W - 1, Math.max(0, Math.floor((e.clientX - b.left - f.x) / f.k))); at[a.v] = Math.min(H - 1, Math.max(0, H - 1 - Math.floor((e.clientY - b.top - f.y) / f.k))); drawSlices(); };
+    $("cv" + i).addEventListener("click", move); $("cv" + i).addEventListener("pointermove", e => { if (e.buttons && e.pointerType === "mouse") move(e); });
   });
   panels = makePanels({ D, Z, atlas, SCORES, morphInto: patch, go: p => { location.hash = p; } });
   for (const [id, p] of Object.entries(panels.P)) { $(id).innerHTML = p.html; p.mount?.($(id)); }
   remember(`The demo dataset has ${D.people.length} people`, "A tool returned it, from the catalog");
   $("cmds").innerHTML = ["deepresearch", "search", "ticket", ...PAGES, ...Object.keys(COMMANDS)].sort().map(c => `<option value="/${c}">`).join("");
-  $("chips").innerHTML = QUESTIONS.map((q, i) => `<button data-ask="${i}">${esc(q.q)}</button>`).join("");
+  $("chips").innerHTML = QUESTIONS.map((q, i) => `<button data-ask="${i}" title="${esc(q.q)}">${esc(q.s)}</button>`).join("");
   syncForm();
-  ask(QUESTIONS[0].q); ask(QUESTIONS[1].q); scrollTo(0, 0); route(false);
+  ask(QUESTIONS[2].q); scrollTo(0, 0); route(false);
 })();

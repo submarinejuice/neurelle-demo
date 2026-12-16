@@ -268,7 +268,8 @@ export function makePanels(ctx) {
   };
 
   // 3D views, added to the Brain page
-  const three = { view: null, net: null,
+  const three = { view: null, net: null, want: "",
+    group(g) { this.want = g; if (!this.view) return; document.querySelectorAll("#atlasgroup button").forEach(b => b.setAttribute("aria-pressed", b.dataset.g === g)); this.view.show(g); },
     async show() {
       const c = document.getElementById("atlas3d"), info = document.getElementById("atlasinfo");
       if (!this.net) {
@@ -279,10 +280,10 @@ export function makePanels(ctx) {
       if (this.view) return this.view.draw(); if (this.loading) return; this.loading = true;
       try {
         const [m, b] = await Promise.all(["atlas40.json", "atlas40.bin"].map(async (f, i) => { const x = await fetch(new URL("../data/" + f, import.meta.url)); if (!x.ok) throw new Error("HTTP " + x.status); return i ? x.arrayBuffer() : x.json(); }));
-        const s = document.getElementById("atlasgroup"); s.innerHTML = `<option value="">Whole brain</option>` + Object.keys(GROUP_COLORS).map(g => `<option>${esc(g)}</option>`).join("");
+        const s = document.getElementById("atlasgroup"); s.innerHTML = ["", ...Object.keys(GROUP_COLORS)].map(g => `<button data-g="${esc(g)}" aria-pressed="${!g}"><i style="background:${GROUP_COLORS[g] || "linear-gradient(135deg,#F472B6,#C084FC,#34D399)"}"></i>${esc((g || "Whole brain").replace(" lobe", ""))}</button>`).join("");
         this.view = atlasView(c, m, b, x => { info.innerHTML = x ? `<b>${esc(x.name)}</b>, ${num(x.mm3 / 1000)} cm³ at 40 weeks` : "Drag to turn. Click a region to name it."; if (x) log("atlas.region", x.name); });
         if (!this.view) { info.textContent = "This browser has no WebGL 2, so the 3D atlas cannot be drawn."; return; }
-        s.addEventListener("change", () => this.view.show(s.value)); info.textContent = "Drag to turn. Click a region to name it."; this.view.draw();
+        s.addEventListener("click", e => { const b = e.target.closest("button"); if (b) this.group(b.dataset.g); }); if (this.want) this.group(this.want); info.textContent = "Drag to turn. Click a region to name it."; this.view.draw();
       } catch (e) { info.textContent = "The 3D atlas did not load: " + (e.message || e); this.loading = false; }
     } };
 
