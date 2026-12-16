@@ -1,11 +1,11 @@
 // Two small 3D views: the newborn atlas (WebGL2) and a connectome (canvas).
 // Both turn slowly until someone touches them, presses Pause, or asks for less motion.
 let spinning = !matchMedia("(prefers-reduced-motion:reduce)").matches;
-const spinners = new Set(), button = document.getElementById("spin");
-function setSpin(on) { spinning = on; button.textContent = on ? "Pause spin" : "Spin"; button.setAttribute("aria-pressed", on); if (on) requestAnimationFrame(turn); }
+const spinners = new Set(), buttons = [...document.querySelectorAll(".spin")];
+function setSpin(on) { spinning = on; for (const b of buttons) { b.textContent = on ? "❚❚ Pause" : "▶ Play"; b.setAttribute("aria-pressed", on); } if (on) requestAnimationFrame(turn); }
 let last = 0;
 function turn(t) { if (!spinning) return; const dt = Math.min(50, t - last); last = t; for (const s of spinners) if (s.el.clientWidth) { s.v.yaw += dt * .00022; s.redraw(); } requestAnimationFrame(turn); }
-button.addEventListener("click", () => setSpin(!spinning)); setSpin(spinning);
+for (const b of buttons) b.addEventListener("click", () => setSpin(!spinning)); setSpin(spinning);
 function drag(el, v, redraw) {
   let p = null; el.style.touchAction = "pan-y"; spinners.add({ el, v, redraw });
   el.addEventListener("pointerdown", e => { p = [e.clientX, e.clientY]; v.moved = 0; setSpin(false); el.setPointerCapture(e.pointerId); });
@@ -15,7 +15,7 @@ function drag(el, v, redraw) {
   el.addEventListener("keydown", e => { const k = { ArrowLeft: [-.15, 0], ArrowRight: [.15, 0], ArrowUp: [0, -.15], ArrowDown: [0, .15] }[e.key]; if (!k) return; e.preventDefault(); setSpin(false); v.yaw += k[0]; v.pitch = Math.max(-1.5, Math.min(1.5, v.pitch + k[1])); redraw(); });
 }
 const rot = v => { const a = Math.cos(v.yaw), b = Math.sin(v.yaw), c = Math.cos(v.pitch), d = Math.sin(v.pitch); return [[a, -b, 0], [b * d, a * d, c], [b * c, a * c, -d]]; };   // rows: screen right, screen up, depth
-export const GROUP_COLORS = { "Frontal lobe": "#F472B6", "Parietal lobe": "#B57BFF", "Temporal lobe": "#34D399", "Occipital lobe": "#FBBF24", "Cingulate": "#60A5FA", "Insula": "#FB923C", "Hippocampus & amygdala": "#FF4FA3", "Thalamus": "#2DD4BF", "Basal ganglia": "#A3E635", "Cerebellum & brainstem": "#8E86C9" };
+export const GROUP_COLORS = { "Hippocampus & amygdala": "#f472b6", "Thalamus": "#34d399", "Basal ganglia": "#2dd4bf", "Cingulate": "#c084fc", "Insula": "#fb923c", "Frontal lobe": "#60a5fa", "Parietal lobe": "#fbbf24", "Occipital lobe": "#a3e635", "Temporal lobe": "#f87171", "Cerebellum & brainstem": "#94a3b8" };   // the app's own region colours
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
 export function atlasView(canvas, meta, buf, onPick) {
@@ -31,7 +31,7 @@ void main(){ vec4 c=texelFetch(colors,ivec2(id,0),0); if((c.a<.5)!=ghost) discar
 vec3 n=normalize(q); if(n.z>0.0) n=-n; vec3 e=vec3(0,0,-1);
 float key=max(dot(n,normalize(vec3(-.45,.65,-.65))),0.0), fill=max(dot(n,normalize(vec3(.8,-.1,-.5))),0.0), rim=pow(1.0-max(dot(n,e),0.0),2.6), spec=pow(max(dot(n,normalize(normalize(vec3(-.45,.65,-.65))+e)),0.0),38.0);
 if(ghost){o=vec4(vec3(.55,.34,.85)*rim*.17,1);return;}
-vec3 k=id==sel?mix(c.rgb,vec3(1),.5):c.rgb; k=k*(.2+.78*key+.2*fill)+rim*(k*.45+vec3(.30,.12,.36))+spec*vec3(.32); o=vec4(k,1); }`));
+vec3 k=id==sel?mix(c.rgb,vec3(1),.5):c.rgb; k=k*(.34+.6*key+.24*fill)+rim*k*.12+spec*vec3(.07); o=vec4(k,1); }`));
   gl.linkProgram(prog); gl.useProgram(prog);
   const n = meta.vertices, reg = new Float32Array(n); meta.regions.forEach((r, i) => reg.fill(i, r.v0, r.v0 + r.vn));
   const vb = (name, data, size, type) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); const a = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, size, type, false, 0, 0); };
@@ -71,7 +71,7 @@ export function connectomeView(canvas, coords, labels, getEdges) {
     g.globalCompositeOperation = "source-over"; const most = Math.max(...deg, 1e-9), used = new Set(E.slice(0, 5).flatMap(e => [e.i, e.j]));
     P.map((p, i) => ({ ...p, i })).sort((a, b) => b.z - a.z).forEach(p => { const r = 2.6 + 4.4 * deg[p.i] / most; g.globalAlpha = .22; g.fillStyle = "#E9C8FF"; g.beginPath(); g.arc(p.x, p.y, r * 2.1, 0, 7); g.fill(); g.globalAlpha = Math.max(.5, Math.min(1, .85 - p.z / 200)); g.fillStyle = "#FFF5FF"; g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.fill(); });
     g.globalAlpha = 1;
-    g.font = "13px -apple-system,sans-serif"; g.fillStyle = "#F3E2FF"; const placed = []; for (const i of used) { const p = P[i]; if (placed.some(q => Math.abs(q.x - p.x) < 84 && Math.abs(q.y - p.y) < 18)) continue; placed.push(p); g.lineWidth = 4; g.strokeStyle = "#0a0510cc"; g.strokeText(labels[i], p.x + 9, p.y - 7); g.fillText(labels[i], p.x + 9, p.y - 7); }
+    g.font = "13px -apple-system,sans-serif"; g.fillStyle = "#F3E2FF"; const placed = []; for (const i of used) { const p = P[i]; if (placed.some(q => Math.abs(q.x - p.x) < 84 && Math.abs(q.y - p.y) < 18)) continue; placed.push(p); g.lineWidth = 4; g.strokeStyle = "#0b0712cc"; g.strokeText(labels[i], p.x + 9, p.y - 7); g.fillText(labels[i], p.x + 9, p.y - 7); }
   }
   drag(canvas, v, draw); return { draw };
 }

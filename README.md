@@ -42,6 +42,7 @@ Then open http://localhost:8790. Run the tests with `npm test` (Node 22 or newer
 - `js/sched.js`: the scheduler
 - `js/worker.js`: one array task
 - `js/app.js`: chat, jobs, cluster and data pages
+- `app.css`, `js/theme.js`: the full app's own look, with its four colour themes
 - `js/panels.js`: every other page
 - `js/papers.js`: paper search, ranking and quoting
 - `js/brain3d.js`, `js/charts.js`, `js/graph.js`: 3D views, charts and graphs

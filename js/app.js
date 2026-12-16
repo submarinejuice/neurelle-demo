@@ -173,7 +173,7 @@ const QUESTIONS = [
   } },
   { q: "How much does a newborn's hippocampus grow from 36 to 44 weeks?", s: "Newborn hippocampus", m: /hippocamp|newborn|grow|week|atlas/i, go: () => {
     const s = atlas.structures.find(x => x.name === "Hippocampus"), a = s.mm3[0], b = s.mm3.at(-1);
-    stage("brain"); panels.three.group("Hippocampus & amygdala");
+    stage("atlas"); panels.three.group("Hippocampus & amygdala");
     return { steps: ["Looked up the hippocampus in the dHCP volumetric atlas"], body: w => `<p><b>About ${Math.round((b / a - 1) * 100)}%</b>, from ${num(a / 1000)} to ${num(b / 1000)} cm³ with both sides added together.</p><figure><figcaption>Hippocampus volume in the average newborn brain</figcaption>${growthChart(s, Math.min(w, 620))}</figure><p class="fine">These come from an average brain for each week, not from following individual babies.</p>` };
   } },
 ];
@@ -211,15 +211,19 @@ function botHTML(m, w) {
     else h += `<div>${resultHTML(j, w)}</div>`;
   }
   if (m.body) h += m.body(w);
-  if (m.body || m.job?.closed || m.phase === "teamrun" && m.team.every(t => t.job.closed)) h += `<div class="acts"><button class="small" data-say="${m.id}">Read aloud</button></div>`;
-  return (steps.length ? `<ul class="steps">${steps.join("")}</ul>` : "") + h;
+  const done = m.body || m.job?.closed || m.phase === "teamrun" && m.team.every(t => t.job.closed), busy = steps.some(s => s.includes('class="now"')), waits = m.phase === "ask" || m.phase === "team";
+  return (steps.length ? `<div class="run${busy ? " busy" : waits ? " waits" : ""}"><div class="runh"><i></i><b>${busy ? "working" : waits ? "waiting for you" : "done"}</b><span>${plural(steps.length, "step")}</span></div><ul class="steps">${steps.join("")}</ul></div>` : "") +
+    `<div class="msg"><span class="av" aria-hidden="true">N</span><div class="bub">${h}</div></div>` + (done ? `<div class="acts under"><button class="small" data-say="${m.id}">🔊 Read</button></div>` : "");
 }
 const log_el = i => $("log").children[i * 2 + 1];
+const LANDING = () => `<div class="landing"><p class="eyebrow">Public demo</p><h1>Neurelle, on open neuroimaging data</h1><p>Brain scans of 122 children aged 3 to 12 and 33 adults watching a short animated film, with theory-of-mind and cognitive scores. The questions are scripted, but every number is computed in your browser.</p><div class="tiles">${QUESTIONS.map((q, i) => `<button data-ask="${i}">${esc(q.q)}</button>`).join("")}</div><p class="cite">Richardson H, Lisandrelli G, Riobueno-Naylor A, Saxe R (2018). Development of the social brain from age three to twelve years. Nature Communications 9:1027. OpenNeuro ds000228, CC0.</p></div>`;
 function drawChat() {
-  const log = $("log"), w = Math.min(820, log.clientWidth);
+  const log = $("log"), box = log.clientWidth, w = Math.floor(box > 700 ? Math.min(860, (box - 74) * .86 - 32) : box - (box > 560 ? 100 : 64));
+  $("chips").hidden = !msgs.length; $("convname").textContent = msgs[0]?.text || "New conversation";
+  if (!msgs.length) { if (!log.querySelector(".landing")) log.innerHTML = LANDING(); return; }
   if (log.childElementCount !== msgs.length * 2) {
-    if (log.querySelector(":scope>p")) log.textContent = "";
-    for (let i = log.childElementCount / 2; i < msgs.length; i++) { const a = document.createElement("div"), b = document.createElement("div"); a.className = "you"; a.textContent = msgs[i].text; b.className = "bot"; log.append(a, b); }
+    if (log.querySelector(":scope>p,:scope>.landing")) log.textContent = "";
+    for (let i = log.childElementCount / 2; i < msgs.length; i++) { const a = document.createElement("div"), b = document.createElement("div"); a.className = "you"; a.append(Object.assign(document.createElement("span"), { textContent: msgs[i].text })); b.className = "bot"; log.append(a, b); }
   }
   msgs.forEach((m, i) => { const frozen = (!m.job || m.job.closed) && (m.phase !== "teamrun" || m.team.every(t => t.job.closed)), key = `${w}|${m.phase}|${m.error || ""}|${frozen}`; if (frozen && m.drawn === key) return; m.drawn = key; patch(log.children[i * 2 + 1], botHTML(m, w)); });
 }
@@ -255,9 +259,9 @@ function drawGrowth() {
 }
 
 // ── Page wiring ─────────────────────────────────────────────────────────────
-const NAV = [["", [["brain", "Brain viewer"], ["chat", "Chat"], ["abilities", "All abilities"]]], ["Research", [["papers", "Papers"], ["research", "Deep Research"], ["notes", "Notes and graph"]]], ["Data", [["data", "Datasets"], ["cohort", "Cohort"], ["models", "Model shop"]]], ["Compute", [["cluster", "Cluster"], ["notebook", "Notebook"]]], ["Workspace", [["planner", "Calendar and tickets"], ["memory", "Memory"], ["activity", "Activity"], ["code", "Code and GitHub"], ["how", "How it works"]]]];
-const ICONS = { brain: "M12 5a3 3 0 0 0-6 1 4 4 0 0 0-2 6 4 4 0 0 0 2 6 3 3 0 0 0 6 1zM12 5a3 3 0 0 1 6 1 4 4 0 0 1 2 6 4 4 0 0 1-2 6 3 3 0 0 1-6 1M8 10h1M15 14h1", chat: "M4 5h16v11H10l-5 4v-4H4z", abilities: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", papers: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", research: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5M8 11h6M11 8v6", notes: "M6 6h.01M18 9h.01M9 18h.01M6 6l12 3-9 9z", data: "M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0", cohort: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 19c0-6 12-6 12 0M16 11a3 3 0 0 0 0-6M18 14c2 1 3 3 3 5", models: "M4 20V10M10 20V4M16 20v-8M21 20H3", cluster: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01", notebook: "M6 3h13v18H6zM3 8h5M3 16h5M11 9l2 2-2 2", planner: "M4 5h16v15H4zM4 10h16M9 3v4M15 3v4", memory: "M6 3h12v18l-6-4-6 4z", activity: "M3 12h4l3-8 4 16 3-8h4", code: "M8 7l-5 5 5 5M16 7l5 5-5 5", how: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.5 9.500c0-3 5-3 5 0 0 2-2.500 2-2.500 4M12 17h.01" };
-const PAGES = NAV.flatMap(([, l]) => l.map(([id]) => id)), COMMANDS = { graph: "notes", vault: "notes", nv: "brain", atlas: "brain", surf: "brain", shop: "models", norm: "cohort", calendar: "planner", tickets: "planner", errors: "activity", flow: "activity", agents: "activity", codegraph: "code", github: "code", toolmenu: "abilities", help: "abilities", datasets: "data" };
+const NAV = [["Imaging", "◉", [["atlas", "Atlas"], ["brain", "Brain viewer"]]], ["Data", "▦", [["data", "Datasets"], ["cohort", "Cohort builder"], ["models", "Model shop"]]], ["Compute", "⌘", [["cluster", "Cluster jobs"], ["notebook", "Notebook"]]], ["Library", "❐", [["papers", "Papers"], ["research", "Deep Research"]]], ["Knowledge", "◆", [["notes", "Notes and graph"], ["memory", "Memory"]]], ["System", "⚙\uFE0E", [["planner", "Calendar and tickets"], ["activity", "Activity"], ["code", "Code and GitHub"], ["abilities", "All abilities"], ["how", "How it works"]]]];
+const NAMES = Object.fromEntries(NAV.flatMap(g => g[2]));
+const PAGES = ["chat", ...Object.keys(NAMES)], COMMANDS = { graph: "notes", vault: "notes", nv: "brain", surf: "atlas", shop: "models", norm: "cohort", calendar: "planner", tickets: "planner", errors: "activity", flow: "activity", agents: "activity", codegraph: "code", github: "code", toolmenu: "abilities", help: "abilities", datasets: "data" };
 function command(text) {
   const [, c, rest] = text.match(/^\/(\S*)\s*(.*)$/s) || [], name = c.toLowerCase(), to = COMMANDS[name] || (PAGES.includes(name) ? name : "");
   if (name === "deepresearch") { location.hash = "research"; if (rest) panels.P.research.start(rest); return true; }
@@ -266,19 +270,25 @@ function command(text) {
   if (!to) return false; location.hash = to; return true;
 }
 const wide = matchMedia("(min-width:1100px)");       // wide screens keep the chat docked beside every page
-const page = () => { const h = location.hash.slice(1); return PAGES.includes(h) && !(h === "chat" && wide.matches) ? h : "brain"; };
+const page = () => { const h = location.hash.slice(1); return PAGES.includes(h) ? h : wide.matches ? "atlas" : "chat"; };
+let tabs = ["atlas", "brain"];                       // open panels, as tabs, like the app
+function drawTabs(p) {
+  if (p !== "chat" && !tabs.includes(p)) tabs.push(p);
+  patch($("tabs"), tabs.map(t => `<span class="tab${t === p ? " on" : ""}"><a href="#${t}"${t === p ? ' aria-current="page"' : ""}>${NAMES[t]}</a><button data-close="${t}" aria-label="Close ${NAMES[t]}">×</button></span>`).join(""));
+  $("tabs").querySelector(".on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
 const stage = p => { if (wide.matches) location.hash = p; };
 function draw() {
   if (!D) return; const p = page();
   if (p === "chat" || wide.matches) drawChat();
-  if (p === "chat") ; else if (p === "cluster") drawCluster(now()); else if (p === "data") drawData(); else if (p === "brain") { drawSlices(); drawGrowth(); panels.three.show(); } else panels.P[p]?.draw?.($(p));
+  if (p === "chat") ; else if (p === "cluster") drawCluster(now()); else if (p === "data") drawData(); else if (p === "brain") { drawSlices(); panels.three.show(); } else if (p === "atlas") { drawGrowth(); panels.three.show(); } else panels.P[p]?.draw?.($(p));
   const busy = cluster.nodes.reduce((s, n) => s + cluster.load(n).cpus, 0);
-  patch($("mini"), Array.from({ length: 8 }, (_, i) => `<i${i < busy ? ' class="on"' : ""}></i>`).join("") + `<br>${busy} of 8 CPUs busy`);
+  patch($("mini"), busy ? `cluster: ${busy} of 8 CPUs busy` : "cluster idle"); $("mini").parentElement.classList.toggle("busy", busy > 0);
 }
 function route(scroll = true) {
-  const p = page(); PAGES.forEach(x => { $(x).hidden = x !== p && !(x === "chat" && wide.matches); }); document.querySelector("main").hidden = p === "chat";
+  const p = page(); PAGES.forEach(x => { $(x).hidden = x !== p && !(x === "chat" && wide.matches); }); $("host").hidden = p === "chat"; document.body.classList.toggle("home", p === "chat"); drawTabs(p);
   document.querySelectorAll(".links a").forEach(a => a.hash === "#" + p ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  $("jump").value = p; voice.stop();
+  document.querySelector(`#links details:has(a[href="#${p}"])`)?.setAttribute("open", ""); $("jump").value = p; voice.stop();
   if (scroll) { scrollTo(0, 0); document.querySelector("main").scrollTop = 0; } draw(); if (D) panels.P[p]?.show?.($(p));
 }
 addEventListener("hashchange", () => { route(); if (location.hash === "#chat" && wide.matches) $("q").focus(); });
@@ -287,12 +297,13 @@ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(dra
 document.addEventListener("click", e => {
   const d = e.target.closest("button")?.dataset; if (!d) return;
   if (d.ask) ask(QUESTIONS[d.ask].q);
+  if (d.close) { tabs = tabs.filter(t => t !== d.close); if (page() === d.close) location.hash = tabs.at(-1) || "chat"; else drawTabs(page()); }
   if (d.run) { const m = msgs[d.run]; try { m.job = submit(m.spec); m.phase = "run"; m.error = ""; stage("cluster"); } catch (err) { m.error = err.message; } draw(); }
   if (d.decline) { msgs[d.decline].phase = "declined"; draw(); }
   if (d.team) { const m = msgs[d.team]; try { m.team.forEach(t => { t.job = submit(t.spec); }); m.phase = "teamrun"; m.error = ""; stage("cluster"); } catch (err) { m.team.forEach(t => { if (t.job) { cluster.cancel(t.job, now()).forEach(x => kill(x, "cancelled")); t.job = null; } }); m.error = err.message; } draw(); }
   if (d.goto) { selected = +d.goto; location.hash = "cluster"; setTimeout(() => $("job" + selected)?.scrollIntoView({ block: "start" }), 60); }
   if (d.save) { const j = cluster.jobs.find(x => x.id === +d.save), n = `Job ${j.id} ${j.name}`; saveNote(n, report(j)); panels.openNote(n); location.hash = "notes"; }
-  if (d.say) { if (voice.on) voice.stop(); else { const p = [...log_el(d.say).querySelectorAll(":scope>p:not(.fine),:scope>div>p,:scope>ul:not(.steps) li")].map(x => x.textContent.trim()).filter(Boolean), why = voice.start(p); if (why) { tip.hidden = false; tip.textContent = why; tip.style.left = "16px"; tip.style.top = "16px"; } } }
+  if (d.say) { if (voice.on) voice.stop(); else { const p = [...log_el(d.say).querySelector(".bub").querySelectorAll(":scope>p:not(.fine),:scope>div>p,:scope>ul li")].map(x => x.textContent.trim()).filter(Boolean), why = voice.start(p); if (why) { tip.hidden = false; tip.textContent = why; tip.style.left = "16px"; tip.style.top = "16px"; } } }
   if (d.cancel) { const j = cluster.jobs.find(x => x.id === +d.cancel); cluster.cancel(j, now()).forEach(t => kill(t, "cancelled by you")); step(); }
   if (d.view) { selected = +d.view; draw(); $("job" + selected)?.scrollIntoView({ block: "start" }); }
 });
@@ -313,8 +324,8 @@ $("jobform").addEventListener("submit", e => {
 
 const opts = (el, o) => { el.innerHTML = o.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(""); };
 async function load(path, as) { const r = await fetch(new URL("../data/" + path, import.meta.url)); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return r[as](); }
-$("links").innerHTML = NAV.map(([g, l]) => (g ? `<span class="navg">${g}</span>` : "") + l.map(([id, t]) => `<a href="#${id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[id]}"/></svg>${t}</a>`).join("")).join("");
-$("jump").innerHTML = NAV.map(([g, l]) => `<optgroup label="${g || "Start"}">${l.map(([id, t]) => `<option value="${id}">${t}</option>`).join("")}</optgroup>`).join("");
+$("links").innerHTML = NAV.map(([g, icon, l], i) => `<details${i < 3 ? " open" : ""}><summary><i>${icon}</i>${g}</summary>${l.map(([id, t]) => `<a href="#${id}">${t}</a>`).join("")}</details>`).join("");
+$("jump").innerHTML = `<option value="chat">Home and chat</option>` + NAV.map(([g, , l]) => `<optgroup label="${g}">${l.map(([id, t]) => `<option value="${id}">${t}</option>`).join("")}</optgroup>`).join("");
 $("jump").addEventListener("change", () => { location.hash = $("jump").value; });
 (async () => {
   route();
@@ -339,5 +350,8 @@ $("jump").addEventListener("change", () => { location.hash = $("jump").value; })
   $("cmds").innerHTML = ["deepresearch", "search", "ticket", ...PAGES, ...Object.keys(COMMANDS)].sort().map(c => `<option value="/${c}">`).join("");
   $("chips").innerHTML = QUESTIONS.map((q, i) => `<button data-ask="${i}" title="${esc(q.q)}">${esc(q.s)}</button>`).join("");
   syncForm();
-  ask(QUESTIONS[2].q); scrollTo(0, 0); route(false);
+  $("newchat").addEventListener("click", () => { msgs.length = 0; $("log").textContent = ""; voice.stop(); if (wide.matches || page() === "chat") draw(); else location.hash = "chat"; $("q").focus(); });
+  $("hidechat").addEventListener("click", () => { const off = document.body.classList.toggle("nochat"); $("hidechat").textContent = off ? "⇤ show chat" : "⇥ hide chat"; draw(); });
+  $("focus").addEventListener("click", () => { $("focus").setAttribute("aria-pressed", document.body.classList.toggle("focus")); draw(); });
+  scrollTo(0, 0); route(false);
 })();

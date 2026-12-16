@@ -69,7 +69,7 @@ export const ABILITIES = [
   ["Data and imaging", "Cohort builder", "works", "cohort", "Filter people and get counts only, with small groups hidden."],
   ["Data and imaging", "Subject vs cohort", "works", "cohort", "One person's scores against others of a similar age."],
   ["Data and imaging", "Brain scans", "works", "brain", "Three linked slices through a public scan. The full app adds surfaces and 3D rendering."],
-  ["Data and imaging", "3D newborn atlas", "works", "brain", "Turn it, click a region, isolate a lobe."],
+  ["Data and imaging", "3D newborn atlas", "works", "atlas", "Turn it, click a region, isolate a lobe."],
   ["Data and imaging", "Connectome", "works", "brain", "The strongest connections drawn in 3D."],
   ["Data and imaging", "Tractography", "full", "", "An MRtrix3 pipeline that runs on the cluster and needs raw diffusion scans."],
   ["Compute", "Cluster jobs", "simulated", "cluster", "Submit, watch and cancel array jobs against an allocation. The scheduler is simulated and the analysis is real."],
@@ -280,7 +280,7 @@ export function makePanels(ctx) {
       if (this.view) return this.view.draw(); if (this.loading) return; this.loading = true;
       try {
         const [m, b] = await Promise.all(["atlas40.json", "atlas40.bin"].map(async (f, i) => { const x = await fetch(new URL("../data/" + f, import.meta.url)); if (!x.ok) throw new Error("HTTP " + x.status); return i ? x.arrayBuffer() : x.json(); }));
-        const s = document.getElementById("atlasgroup"); s.innerHTML = ["", ...Object.keys(GROUP_COLORS)].map(g => `<button data-g="${esc(g)}" aria-pressed="${!g}"><i style="background:${GROUP_COLORS[g] || "linear-gradient(135deg,#F472B6,#C084FC,#34D399)"}"></i>${esc((g || "Whole brain").replace(" lobe", ""))}</button>`).join("");
+        const s = document.getElementById("atlasgroup"); s.innerHTML = ["", ...Object.keys(GROUP_COLORS)].map(g => `<button data-g="${esc(g)}" aria-pressed="${!g}"><i style="background:${GROUP_COLORS[g] || "linear-gradient(90deg,#f472b6,#34d399)"}"></i>${esc(g || "Whole brain")}<span>${m.regions.filter(r => !g || r.group === g).length}</span></button>`).join("");
         this.view = atlasView(c, m, b, x => { info.innerHTML = x ? `<b>${esc(x.name)}</b>, ${num(x.mm3 / 1000)} cm³ at 40 weeks` : "Drag to turn. Click a region to name it."; if (x) log("atlas.region", x.name); });
         if (!this.view) { info.textContent = "This browser has no WebGL 2, so the 3D atlas cannot be drawn."; return; }
         s.addEventListener("click", e => { const b = e.target.closest("button"); if (b) this.group(b.dataset.g); }); if (this.want) this.group(this.want); info.textContent = "Drag to turn. Click a region to name it."; this.view.draw();

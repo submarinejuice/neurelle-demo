@@ -7,15 +7,26 @@
 <title>Neurelle demo</title>
 <meta name="description" content="Ask questions of public brain-imaging data and run real permutation tests on a small simulated cluster, all in your browser.">
 <link rel="icon" href="icon.svg">
+<script src="js/theme.js"></script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <nav id="nav" aria-label="Sections">
-  <a class="brand" href="#brain"><img src="icon.svg" alt="" width="28" height="28"><span>Neurelle <small>demo</small></span></a>
-  <div class="links" id="links"></div>
+  <a class="brand" href="#chat"><b>Neurelle</b><small>research co-pilot · demo</small></a>
+  <div class="railtop">
+    <h2 class="rl">Projects</h2>
+    <button id="newchat" class="newchat">+ New chat</button>
+    <div class="proj"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.2l1.6 1.6h7.2v7.4h-13z" fill="none" stroke="var(--pink-hi)" stroke-width="1.2" stroke-linejoin="round"/></svg>Demo (public data)</div>
+    <a class="conv" href="#chat"><span id="convname">New conversation</span><i>now</i></a>
+  </div>
+  <div class="status"><span class="pip">runs in your browser</span><a class="pip" href="#cluster"><span id="mini">cluster idle</span></a></div>
+  <div class="dscard"><h2>Demo dataset</h2><dl><dt>Source</dt><dd>OpenNeuro ds000228</dd><dt>People</dt><dd>122 kids · 33 adults</dd><dt>Links</dt><dd>741 per person</dd><dt>License</dt><dd>CC0 (public)</dd></dl></div>
+  <div><h2 class="rl">Explore</h2><div class="links" id="links"></div></div>
   <label class="sr" for="jump">Go to</label><select id="jump"></select>
-  <a class="mini" href="#cluster" aria-label="Open the cluster"><span id="mini"></span></a>
+  <p class="railfoot">/search /graph /help</p>
 </nav>
+<div id="host">
+<div class="tabbar"><div id="tabs" class="tabs"></div><span class="demopill">● DEMO · public data</span><div class="tabctl"><button id="hidechat">⇥ hide chat</button><button id="focus" aria-pressed="false">⤢ focus</button></div></div>
 <main>
 
   <section id="cluster" hidden>
@@ -60,21 +71,21 @@
       <div id="scorechart"></div></div>
   </section>
 
-  <section id="brain" class="stage" hidden>
-    <header class="strip"><h1>Brain viewer</h1><span class="pill pub">Public data</span><p>Newborn atlas (dHCP) and a child's scan (ds000228)</p><a class="askme" href="#chat">Ask a question</a><button id="spin" class="small" aria-pressed="true">Pause spin</button></header>
-    <div class="views">
-      <div class="view"><canvas id="atlas3d" class="gl" aria-label="3D newborn brain atlas. Arrow keys turn it."></canvas>
-        <div class="vh"><b>Newborn brain, 40 weeks</b><span id="atlasinfo" role="status">Loading the atlas…</span></div>
-        <div id="atlasgroup" class="lobes" role="group" aria-label="Show one part of the brain"></div></div>
-      <div class="view"><canvas id="net3d" class="gl" aria-label="3D connectome. Arrow keys turn it."></canvas>
-        <div class="vh"><b>Connectome</b><label class="sr" for="netkind">Connections to show</label><select id="netkind"><option value="diff">Adults minus children</option><option value="child">Children, average</option><option value="adult">Adults, average</option></select></div>
-        <div class="vf"><p id="nettext">Blue: stronger in adults. Pink: stronger in children.</p><label for="netn">Connections drawn</label><input id="netn" type="range" min="5" max="150" value="60"></div></div>
-      <div class="slices" id="slices"></div>
-    </div>
-    <p class="fine">The scan is ds000228 sub-pixar092 at 2 mm, with the face removed by the dataset's authors. Click or drag a slice to move the crosshair. For demonstration only, not for diagnosis.</p>
-    <div class="panel"><h2>How newborn structures grow</h2>
-      <div class="controls"><div><label for="struct">Structure</label><select id="struct"></select></div></div>
-      <div id="growth"></div></div>
+  <section id="atlas" class="stage" hidden>
+    <header class="phead"><div><h1>Neonatal Atlas</h1><p>dHCP template · average newborn brain · 40 weeks</p></div><span id="atlasinfo" role="status">Loading the atlas…</span><button class="small spin" aria-pressed="true">❚❚ Pause</button></header>
+    <div class="view tall"><canvas id="atlas3d" class="gl" aria-label="3D newborn brain atlas. Arrow keys turn it."></canvas><p class="vhint">drag to orbit · click a region</p></div>
+    <div class="pbody"><h2>Systems</h2><div id="atlasgroup" class="systems" role="group" aria-label="Show one part of the brain"></div>
+      <div class="panel"><h2>Growth, 36 to 44 weeks</h2>
+        <div class="controls"><div><label for="struct">Structure</label><select id="struct"></select></div></div>
+        <div id="growth"></div></div>
+      <p class="fine">dHCP volumetric atlas · Schuh et al. 2018 · CC BY 4.0 · group template only</p></div>
+  </section>
+
+  <section id="brain" class="stage fill" hidden>
+    <header class="phead"><div><h1>Brain viewer</h1><p>sub-pixar092 T1w, face removed · group connectome</p></div><label class="sr" for="netkind">Connections to show</label><select id="netkind"><option value="diff">Adults minus children</option><option value="child">Children, average</option><option value="adult">Adults, average</option></select><label class="inline" for="netn">Links <input id="netn" type="range" min="5" max="150" value="60"></label><button class="small spin" aria-pressed="true">❚❚ Pause</button></header>
+    <div class="views"><div class="view"><canvas id="net3d" class="gl" aria-label="3D connectome. Arrow keys turn it."></canvas><div class="vh"><b>3D connectome</b></div><p class="vhint" id="nettext">Blue: stronger in adults. Pink: stronger in children.</p></div>
+      <div class="slices" id="slices"></div></div>
+    <p class="statusbar">ds000228 at 2 mm · click or drag a slice to move the crosshair · not for diagnosis</p>
   </section>
 
   <section id="abilities" hidden></section>
@@ -105,14 +116,12 @@
       <p>Prediction uses ridge regression with 5-fold cross-validation. For every score except age itself, age is removed first, using the training group only. Otherwise the model could score well just by noticing who is older.</p></div>
   </section>
 </main>
+</div>
 <aside id="chat" aria-label="Chat">
-  <div class="dockhead"><img src="icon.svg" alt="" width="24" height="24"><b>Ask Neurelle</b><span class="pill">Scripted demo</span></div>
+  <div class="topbar"><a class="homebtn" href="#chat">⌂ <span>Home</span></a><b>Chat</b><span class="demopill">● DEMO · public data · OpenNeuro ds000228 (CC0)</span><span class="right"><span class="nomodel">scripted, no model</span><button id="theme" aria-label="Colour theme">☾</button></span></div>
   <div id="log" aria-live="polite" tabindex="0" aria-label="Conversation"><p class="muted">Loading the public datasets…</p></div>
-  <div class="ask">
-    <div id="chips" class="chips"></div>
-    <form id="askform"><label class="sr" for="q">Ask a question</label><input id="q" autocomplete="off" placeholder="Ask, or type / for commands" list="cmds"><datalist id="cmds"></datalist><button class="go">Ask</button></form>
-    <p class="fine">No language model runs here. The numbers are computed in your browser from public data.</p>
-  </div>
+  <div id="chips" class="chips" hidden></div>
+  <form id="askform" class="ask"><a class="help" href="#abilities" aria-label="Everything the demo can do">?</a><label class="sr" for="q">Ask a question</label><input id="q" autocomplete="off" placeholder="Ask, or / for commands" list="cmds"><datalist id="cmds"></datalist><button class="go">Send</button></form>
 </aside>
 <div id="tip" role="status" hidden></div>
 <noscript>This demo needs JavaScript.</noscript>

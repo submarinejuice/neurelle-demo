@@ -43,13 +43,12 @@ export function growthLine({ w, xs, ys, xlab, ylab, label, tip }) {
     xs.map((x, i) => `<circle cx="${X(x)}" cy="${Y(ys[i])}" r="4.5" fill="var(--pink)" stroke="var(--alt)" stroke-width="2"/><circle cx="${X(x)}" cy="${Y(ys[i])}" r="16" fill="transparent" data-tip="${esc(tip(x, ys[i]))}"/>`).join("") +
     [0, xs.length - 1].map(i => `<text class="k" x="${X(xs[i])}" y="${Y(ys[i]) - 12}" text-anchor="${i ? "end" : "start"}">${num(ys[i])}</text>`).join("") });
 }
-const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 export function heatmap({ w, M, labels, networks, lim, names }) {    // M: 39x39, adults minus children
   const n = labels.length, o = labels.map((_, i) => i).sort((a, b) => networks[a] < networks[b] ? -1 : networks[a] > networks[b] ? 1 : a - b);
   const L = 70, s = (w - L - 4) / n; let out = "", from = 0;
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-    const i = o[r], j = o[c], v = i === j ? 0 : M[i][j], t = Math.min(1, Math.abs(v) / lim), col = mix([58, 47, 66], v > 0 ? [59, 130, 246] : [236, 72, 153], t);
-    out += `<rect x="${(L + c * s).toFixed(2)}" y="${(r * s).toFixed(2)}" width="${(s + .3).toFixed(2)}" height="${(s + .3).toFixed(2)}" fill="rgb(${col})"${i === j ? "" : ` data-tip="${esc(`${labels[i]} ↔ ${labels[j]}\n${v > 0 ? names[1] : names[0]} by ${num(Math.abs(v))}`)}"`}/>`;
+    const i = o[r], j = o[c], v = i === j ? 0 : M[i][j], t = Math.min(1, Math.abs(v) / lim), col = `color-mix(in srgb,var(${v > 0 ? "--s2" : "--s1"}) ${Math.round(t * 100)}%,var(--mid))`;
+    out += `<rect x="${(L + c * s).toFixed(2)}" y="${(r * s).toFixed(2)}" width="${(s + .3).toFixed(2)}" height="${(s + .3).toFixed(2)}" fill="${col}"${i === j ? "" : ` data-tip="${esc(`${labels[i]} ↔ ${labels[j]}\n${v > 0 ? names[1] : names[0]} by ${num(Math.abs(v))}`)}"`}/>`;
   }
   let lastY = -99;
   for (let r = 1; r <= n; r++) if (r === n || networks[o[r]] !== networks[o[from]]) {
