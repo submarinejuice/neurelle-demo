@@ -1,5 +1,7 @@
 # Neurelle demo
 
+This is a terrible, boiled down, obliterated, heretic, terrible terrible horrible smallest bite sized version of the real neurelle, since I cannot really share that with the public just yet. Enjoy this simulation haha. I will update this repo soon with a PUBLIC demo once I get the architecture approved. If you're a potential employer, just know neurelle (actual vers) is on par with Hermes. Wish this and my quantum government projects could be public. I promise im not LARPING. 
+
 A public demo of Neurelle, a research assistant for brain imaging. Ask a question, approve a job, watch it run on a mini cluster and read the result with its caveats. Around that it has paper search, research briefings, notes, a cohort builder, 3D brain views, a model comparison, a notebook, a calendar, memory and an activity log.
 
 **Live: https://submarinejuice.github.io/neurelle-demo/**
