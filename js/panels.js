@@ -3,6 +3,7 @@ import { esc, num, int, scatter, histogram } from "./charts.js";
 import { EDGES, edgeList, mean } from "./stats.js";
 import { get, set, clearAll, log, events, facts, remember, retire } from "./store.js";
 import { pubmed, pubmedIds, pubmedRecords, crossref, sentences, terms, score, finding, PLAN } from "./papers.js";
+import { asPaper, claimsHTML, paperNotes, runRow, runHTML, embeddingsPanel } from "./library.js";
 import { parseWhen } from "./when.js";
 import { layout } from "./graph.js";
 import { atlasView, connectomeView, GROUP_COLORS } from "./brain3d.js";
@@ -61,6 +62,7 @@ export const ABILITIES = [
   ["Read and write", "Literature search", "works", "papers", "Live results from PubMed and Crossref."],
   ["Read and write", "Deep Research", "works", "research", "Plans questions, searches in parallel, ranks sources and quotes them word for word. The full app also writes a briefing with Claude."],
   ["Read and write", "Papers and highlights", "works", "papers", "Keep a reading list and highlight sentences. The full app reads whole PDFs."],
+  ["Read and write", "Search by meaning", "works", "embeddings", "A map of every indexed passage and its closest matches. Questions here are worked out ahead of time."],
   ["Read and write", "Listen", "works", "papers", "Read aloud, with sentence skipping. The full app adds two-host audio overviews."],
   ["Read and write", "Notes", "works", "notes", "Linked markdown notes. The full app edits an Obsidian vault."],
   ["Read and write", "Knowledge graph", "works", "notes", "See how notes link together."],
@@ -90,22 +92,23 @@ const TAG = { works: "Works here", scripted: "Scripted", simulated: "Simulated",
 
 export function makePanels(ctx) {
   const { D, Z, atlas, SCORES, morphInto, go } = ctx, PAIRS = edgeList(), cap = s => s[0].toUpperCase() + s.slice(1);
-  let openNote = "Demo dataset", editing = false, found = [], reading = null, run = null;
+  let openNote = "Demo dataset", editing = false, found = [], reading = null, run = null, EX = null, openRun = null;
   const library = () => get("library", []);
 
   const readerHTML = p => {
     const marks = new Set(get("marks", {})[p.id] || []), s = sentences(p.abstract);
-    return `<div class="panel" id="reader"><h2>${esc(p.title)}</h2><p class="muted">${esc(p.authors.length > 140 ? p.authors.slice(0, 140) + "…" : p.authors)}${p.year ? ` (${esc(p.year)})` : ""}</p>${s.length ? `<div class="acts" style="margin-bottom:12px"><button class="small" data-listen="play">Read aloud</button><button class="small" data-listen="back">Back a sentence</button><button class="small" data-listen="next">Skip a sentence</button><button class="small" data-listen="stop">Stop</button></div><p id="voicemsg" class="err"></p><p class="abs">${s.map((x, i) => `<span class="sen${marks.has(i) ? " hl" : ""}" data-sen="${i}" tabindex="0" role="button" aria-pressed="${marks.has(i)}">${esc(x)}</span> `).join("")}</p><p class="fine">Select a sentence to highlight it. Highlights are kept in this browser.</p>` : `<p>This record has no abstract.</p>`}<p><a href="${esc(p.url)}" target="_blank" rel="noopener">Open the paper</a></p></div>`;
+    return `<div class="panel" id="reader"><h2>${esc(p.title)}</h2><p class="muted">${esc(p.authors.length > 140 ? p.authors.slice(0, 140) + "…" : p.authors)}${p.year ? ` (${esc(p.year)})` : ""}</p>${s.length ? `<div class="acts" style="margin-bottom:12px"><button class="small" data-listen="play">Read aloud</button><button class="small" data-listen="back">Back a sentence</button><button class="small" data-listen="next">Skip a sentence</button><button class="small" data-listen="stop">Stop</button></div><p id="voicemsg" class="err"></p><p class="abs">${s.map((x, i) => `<span class="sen${marks.has(i) ? " hl" : ""}" data-sen="${i}" tabindex="0" role="button" aria-pressed="${marks.has(i)}">${esc(x)}</span> `).join("")}</p><p class="fine">Select a sentence to highlight it. Highlights are kept in this browser.</p>` : `<p>This record has no abstract.</p>`}<p><a href="${esc(p.url)}" target="_blank" rel="noopener">Open the paper</a></p>${claimsHTML(p)}</div>`;
   };
   const paperRow = (p, i, from) => `<li><button class="link" data-read="${from}:${i}">${esc(p.title)}</button><span class="muted">${esc(p.authors.split(",")[0])}${p.authors.includes(",") ? " and others" : ""}${p.year ? ", " + esc(p.year) : ""}. ${p.cites == null ? "" : `Cited ${int(p.cites)} ${p.cites === 1 ? "time" : "times"}. `}${esc(p.from)}.</span><span class="acts"><button class="small" data-keep="${from}:${i}">${library().some(x => x.id === p.id) ? "Remove from reading list" : "Add to reading list"}</button></span></li>`;
-  const pick = k => { const [a, i] = k.split(":"); return (a === "found" ? found : a === "lib" ? library() : run?.sources || [])[+i]; };
+  const pick = k => { const [a, i] = k.split(":"); return (a === "found" ? found : a === "lib" ? library() : a === "ex" ? (EX?.papers || []).map(asPaper) : run?.sources || [])[+i]; };
 
   const P = {};
   P.papers = {
     html: head("Papers", "Search the research literature live, keep a reading list, highlight and listen. Searches go to PubMed, iCite (citation counts) and Crossref.") +
-      `<form id="pform" class="panel row"><div class="grow"><label for="pq">Search for papers</label><input id="pq" value="theory of mind development fMRI" maxlength="200"></div><button class="go">Search</button></form><p id="perr" class="err" role="alert"></p><div id="presults"></div><div id="preader"></div><div class="panel"><h2>Reading list</h2><div id="plib"></div></div>`,
+      `<form id="pform" class="panel row"><div class="grow"><label for="pq">Search for papers</label><input id="pq" value="theory of mind development fMRI" maxlength="200"></div><button class="go">Search</button></form><p id="perr" class="err" role="alert"></p><div id="presults"></div><div id="preader"></div><div class="panel"><h2>From a real Neurelle library</h2><div id="pex"></div></div><div class="panel"><h2>Reading list</h2><div id="plib"></div></div>`,
     draw(r) {
       morphInto(q(r, "#presults"), found.length ? `<div class="panel"><h2>${found.length} papers</h2><ul class="papers">${found.map((p, i) => paperRow(p, i, "found")).join("")}</ul></div>` : "");
+      morphInto(q(r, "#pex"), EX ? `<p class="muted">${EX.papers.length} open-access papers. The first ones come with notes Neurelle took while reading them.</p><ul class="papers">${EX.papers.map((p, i) => [p, i]).sort((a, b) => !!b[0].claims.length - !!a[0].claims.length).map(([p, i]) => paperRow(asPaper(p), i, "ex")).join("")}</ul>` : `<p class="muted">Loading…</p>`);
       const l = library(); morphInto(q(r, "#plib"), l.length ? `<ul class="papers">${l.map((p, i) => paperRow(p, i, "lib")).join("")}</ul>` : `<p class="muted">Nothing saved yet.</p>`);
     },
     async search(text) {
@@ -120,9 +123,10 @@ export function makePanels(ctx) {
     mount(r) { q(r, "#pform").addEventListener("submit", e => { e.preventDefault(); const t = q(r, "#pq").value.trim(); if (t) this.search(t); }); },
   };
   P.research = {
-    html: head("Deep Research", "Give it a topic. It plans four questions, searches for each in parallel, ranks what it finds, and builds a briefing from exact quotes. No model writes here, so nothing is invented, but nothing is interpreted either.") +
-      `<form id="rform" class="panel row"><div class="grow"><label for="rq">Topic</label><input id="rq" value="functional connectivity development in children" maxlength="200"></div><button class="go">Start research</button></form><div id="rrun"></div>`,
+    html: head("Deep Research", "Give it a topic. It plans four questions, searches for each in parallel, ranks what it finds, and builds a briefing from exact quotes. Live runs on this page use no model. The saved runs came from the full app, where a model reads the sources and writes the report.") +
+      `<form id="rform" class="panel row"><div class="grow"><label for="rq">Topic</label><input id="rq" value="functional connectivity development in children" maxlength="200"></div><button class="go">Start research</button></form><div id="rrun"></div><div class="panel"><h2>Saved runs</h2><div id="rex"></div></div><div id="rsaved"></div>`,
     draw(r) {
+      morphInto(q(r, "#rex"), EX ? `<ul class="papers">${EX.runs.map(runRow).join("")}</ul>` : `<p class="muted">Loading…</p>`); morphInto(q(r, "#rsaved"), openRun ? runHTML(openRun) : "");
       if (!run) return;
       const li = run.steps.map(s => `<li class="${s.state}">${esc(s.text)}</li>`).join("");
       morphInto(q(r, "#rrun"), `<div class="panel"><h2>${esc(run.topic)}</h2><ul class="steps plain">${li}</ul>${run.done ? (run.sources.length ? `<div class="acts"><button data-rsave="1">Save to notes</button><button data-rdown="1">Download as Markdown</button></div>` : `<p class="err">No usable sources came back. Try a broader topic, or check your connection.</p>`) : ""}</div>` +
@@ -243,7 +247,7 @@ export function makePanels(ctx) {
     },
     mount(r) { q(r, "#aerr").addEventListener("change", () => this.draw(r)); },
   };
-  const FILES = ["app", "panels", "stats", "sched", "worker", "kernel", "charts", "papers", "graph", "brain3d", "store", "when"];
+  const FILES = ["app", "panels", "stats", "sched", "worker", "kernel", "charts", "papers", "graph", "library", "brain3d", "store", "when"];
   P.code = {
     html: head("Code graph and GitHub", "This demo's own source, read live: each dot is a file and each line is an import. Select a file to see what it provides.") + `<div class="panel"><h2>Code graph</h2><div id="cgraph"><p class="muted">Reading the source…</p></div><div id="cinfo"></div></div><div class="panel"><h2>GitHub</h2><form id="gform" class="row"><div class="grow"><label for="gq">Public repository (owner/name)</label><input id="gq" value="niivue/niivue" maxlength="100"></div><button class="go">Look up</button></form><div id="gres" role="status"></div></div>`,
     mods: null, sel: "stats",
@@ -287,7 +291,10 @@ export function makePanels(ctx) {
       } catch (e) { info.textContent = "The 3D atlas did not load: " + (e.message || e); this.loading = false; }
     } };
 
+  P.embeddings = embeddingsPanel({ head, morphInto, papers: () => EX?.papers });
+  fetch("data/examples.json").then(x => { if (!x.ok) throw new Error("HTTP " + x.status); return x.json(); }).then(x => { EX = x; Object.assign(SEED, paperNotes(x.papers)); log("library.load", `${x.papers.length} papers, ${x.runs.length} research runs`); const pg = location.hash.slice(1); if (["papers", "research", "notes", "embeddings"].includes(pg)) P[pg].draw(document.getElementById(pg)); }).catch(e => { log("library.load", e.message, 0, false); for (const i of ["pex", "rex"]) { const el = document.getElementById(i); if (el) morphInto(el, `<p class="err">The examples did not load. Reload the page to try again.</p>`); } });
   document.addEventListener("click", e => {
+    const xr = e.target.closest("[data-xrun]"); if (xr) { openRun = EX.runs[+xr.dataset.xrun]; P.research.draw(document.getElementById("research")); document.getElementById("rsaved").scrollIntoView({ block: "start" }); log("research.open", openRun.title); return; }
     const t = e.target.closest("[data-read],[data-keep],[data-note],[data-listen],[data-sen],[data-rsave],[data-rdown]"); if (!t) return; const d = t.dataset;
     if (d.note != null) { if (t.tagName === "A") e.preventDefault(); if (!(d.note in notes())) { saveNote(d.note, `# ${d.note}\n\n`); } openNote = d.note; editing = false; if (location.hash !== "#notes") location.hash = "notes"; else P.notes.draw(document.getElementById("notes")); }
     if (d.keep) { const p = pick(d.keep), l = library(); if (p) set("library", l.some(x => x.id === p.id) ? l.filter(x => x.id !== p.id) : [...l, p]); const pg = location.hash.slice(1); P[pg]?.draw(document.getElementById(pg)); }

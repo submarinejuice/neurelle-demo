@@ -259,9 +259,9 @@ function drawGrowth() {
 }
 
 // ── Page wiring ─────────────────────────────────────────────────────────────
-const NAV = [["Imaging", "◉", [["atlas", "Atlas"], ["brain", "Brain viewer"]]], ["Data", "▦", [["data", "Datasets"], ["cohort", "Cohort builder"], ["models", "Model shop"]]], ["Compute", "⌘", [["cluster", "Cluster jobs"], ["notebook", "Notebook"]]], ["Library", "❐", [["papers", "Papers"], ["research", "Deep Research"]]], ["Knowledge", "◆", [["notes", "Notes and graph"], ["memory", "Memory"]]], ["System", "⚙\uFE0E", [["planner", "Calendar and tickets"], ["activity", "Activity"], ["code", "Code and GitHub"], ["abilities", "All abilities"], ["how", "How it works"]]]];
+const NAV = [["Imaging", "◉", [["atlas", "Atlas"], ["brain", "Brain viewer"]]], ["Data", "▦", [["data", "Datasets"], ["cohort", "Cohort builder"], ["models", "Model shop"]]], ["Compute", "⌘", [["cluster", "Cluster jobs"], ["notebook", "Notebook"]]], ["Library", "❐", [["papers", "Papers"], ["research", "Deep Research"]]], ["Knowledge", "◆", [["notes", "Notes and graph"], ["embeddings", "Embeddings"], ["memory", "Memory"]]], ["System", "⚙\uFE0E", [["planner", "Calendar and tickets"], ["activity", "Activity"], ["code", "Code and GitHub"], ["abilities", "All abilities"], ["how", "How it works"]]]];
 const NAMES = Object.fromEntries(NAV.flatMap(g => g[2]));
-const PAGES = ["chat", ...Object.keys(NAMES)], COMMANDS = { graph: "notes", vault: "notes", nv: "brain", surf: "atlas", shop: "models", norm: "cohort", calendar: "planner", tickets: "planner", errors: "activity", flow: "activity", agents: "activity", codegraph: "code", github: "code", toolmenu: "abilities", help: "abilities", datasets: "data" };
+const PAGES = ["chat", ...Object.keys(NAMES)], COMMANDS = { graph: "notes", rag: "embeddings", vault: "notes", nv: "brain", surf: "atlas", shop: "models", norm: "cohort", calendar: "planner", tickets: "planner", errors: "activity", flow: "activity", agents: "activity", codegraph: "code", github: "code", toolmenu: "abilities", help: "abilities", datasets: "data" };
 function command(text) {
   const [, c, rest] = text.match(/^\/(\S*)\s*(.*)$/s) || [], name = c.toLowerCase(), to = COMMANDS[name] || (PAGES.includes(name) ? name : "");
   if (name === "deepresearch") { location.hash = "research"; if (rest) panels.P.research.start(rest); return true; }
