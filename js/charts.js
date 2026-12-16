@@ -25,15 +25,15 @@ export function scatter({ w, pts, xlab, ylab, label, line, diagonal }) {
       pts.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" fill="var(--pink)" stroke="var(--alt)" stroke-width="1.5" data-tip="${esc(p.tip)}"/>`).join("");
   } });
 }
-export function histogram({ w, values, marks, xlab, label }) {
+export function histogram({ w, values, marks, xlab, label, ylab = "Shuffles" }) {
   let lo = Infinity, hi = -Infinity; for (const v of values) { if (v < lo) lo = v; if (v > hi) hi = v; }
   for (const m of marks) { lo = Math.min(lo, m.v); hi = Math.max(hi, m.v); }
-  const d = (hi - lo) * .04; lo -= d; hi += d;
+  const d = (hi - lo || 1) * .04; lo -= d; hi += d;
   const bins = 36, c = new Array(bins).fill(0), step = (hi - lo) / bins;
   for (const v of values) c[Math.min(bins - 1, Math.floor((v - lo) / step))]++;
-  return frame({ w, h: 290, x: [lo, hi], y: [0, Math.max(...c) * 1.32], xlab, ylab: "Shuffles", label, L: 60, body: (X, Y) =>
+  return frame({ w, h: 290, x: [lo, hi], y: [0, Math.max(...c) * 1.32], xlab, ylab, label, L: 60, body: (X, Y) =>
     c.map((n, i) => { if (!n) return ""; const a = X(lo + i * step) + 1, bw = X(lo + (i + 1) * step) - X(lo + i * step) - 2, top = Y(n), r = Math.min(3, Y(0) - top);
-      return `<path d="M${a} ${Y(0)}V${top + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${Y(0)}Z" fill="var(--blue)" data-tip="${esc(`${num(lo + i * step)} to ${num(lo + (i + 1) * step)}\n${int(n)} shuffles`)}"/>`; }).join("") +
+      return `<path d="M${a} ${Y(0)}V${top + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${Y(0)}Z" fill="var(--blue)" data-tip="${esc(`${num(lo + i * step)} to ${num(lo + (i + 1) * step)}\n${ylab}: ${int(n)}`)}"/>`; }).join("") +
     marks.map((m, i) => { const px = X(m.v), right = px > w * .55; return `<line x1="${px}" x2="${px}" y1="${30 + i * 18}" y2="${Y(0)}" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="6 4"/><text class="k" x="${px + (right ? -6 : 6)}" y="${40 + i * 18}" text-anchor="${right ? "end" : "start"}">${esc(m.name)}: ${num(m.v)}</text>`; }).join("") });
 }
 export function growthLine({ w, xs, ys, xlab, ylab, label, tip }) {

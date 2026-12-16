@@ -1,6 +1,10 @@
 // One array task: builds the analysis, runs its share of permutations, reports back.
-import { buildModel, rng } from "./stats.js";
+import { buildModel, rng, ageBaseline } from "./stats.js";
 onmessage = ({ data: m }) => {
+  if (m.kind === "shop") {                        // Model shop: one leaderboard row per score, no shuffling
+    for (const target of m.targets) { const { observed, rawR, n, mae } = buildModel("predict", { target }, m.data); postMessage({ target, n, mae, beyond: observed, brain: rawR, age: ageBaseline(m.data.people, m.data.folds, target) }); }
+    return postMessage({ done: true });
+  }
   const t0 = performance.now(), model = buildModel(m.kind, m.params, m.data), rand = rng(m.seed);
   postMessage({ type: "log", line: `model ready in ${Math.round(performance.now() - t0)} ms, seed ${m.seed}` });
   const nulls = new Float64Array(m.perms), step = Math.max(1, Math.floor(m.perms / 25));

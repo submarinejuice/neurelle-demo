@@ -179,3 +179,14 @@ export function buildModel(kind, params, data) {
   throw new Error("unknown analysis: " + kind);
 }
 export function edgeList() { const o = []; for (let i = 0; i < REGIONS; i++) for (let j = i + 1; j < REGIONS; j++) o.push([i, j]); return o; }
+
+// The baseline a brain model has to beat: the same folds, age as the only input.
+export function ageBaseline(people, folds, target) {
+  const { rows, fold } = folds[target], y = rows.map(i => people[i][target]), A = rows.map(i => people[i].age), pred = new Float64Array(y.length);
+  for (let f = 0; f < 5; f++) {
+    const tr = fold.map((g, i) => g === f ? -1 : i).filter(i => i >= 0), ma = mean(tr.map(i => A[i])), my = mean(tr.map(i => y[i]));
+    let sxy = 0, sxx = 0; for (const i of tr) { sxy += (A[i] - ma) * (y[i] - my); sxx += (A[i] - ma) ** 2; }
+    fold.forEach((g, i) => { if (g === f) pred[i] = my + sxy / sxx * (A[i] - ma); });
+  }
+  return pearson(pred, y);
+}

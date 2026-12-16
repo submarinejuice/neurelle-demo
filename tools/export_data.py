@@ -40,7 +40,7 @@ for k in COLS:
     for j, (_, te) in enumerate(KFold(5, shuffle=True, random_state=0).split(idx)): f[te] = j
     folds[k] = {"rows": idx, "fold": f.tolist()}
 json.dump({"people": people, "folds": folds, "labels": [str(x) for x in d["labels"]],
-           "networks": [str(x) for x in d["networks"]]}, open(OUT / "ds000228.json", "w"), separators=(",", ":"))
+           "networks": [str(x) for x in d["networks"]], "coords": np.round(d["coords"], 1).tolist()}, open(OUT / "ds000228.json", "w"), separators=(",", ":"))
 
 names = {str(r["id"]): r for r in json.load(open(ATLAS / "manifest.json"))["regions"]}
 weeks = list(range(36, 45))

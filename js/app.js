@@ -1,6 +1,8 @@
 import { Cluster, ACTIVE, parseTime, fmtTime } from "./sched.js";
 import { EDGES, edgeList, pearson, spearman, permP, quantile, mean } from "./stats.js";
 import { esc, num, int, scatter, histogram, growthLine, heatmap } from "./charts.js";
+import { makePanels, saveNote, voice } from "./panels.js";
+import { log, remember, facts } from "./store.js";
 
 const $ = id => document.getElementById(id), now = () => performance.now() / 1000;
 const PAIRS = edgeList(), cluster = new Cluster({ limitCpuSec: 3600 }), workers = new Map();
@@ -8,7 +10,7 @@ const SCORES = { age: "age", tom: "theory of mind", false_belief: "false-belief 
 const TITLES = { groups: "Children vs adults", age: "Change with age in children", predict: "Prediction" };
 const plural = (n, w) => `${int(n)} ${w}${n === 1 ? "" : "s"}`, cap = s => s[0].toUpperCase() + s.slice(1);
 const ptxt = (p, n) => p <= 1 / (n + 1) + 1e-12 ? `p < ${p < .001 ? "0.001" : num(p, 3)}` : p < .001 ? "p < 0.001" : `p = ${num(p, 3)}`;
-let D, Z, atlas, scan, selected = null;
+let D, Z, atlas, scan, selected = null, panels = null;
 
 // Update a node in place, so a click or focus survives the next refresh.
 function morph(a, b) {
@@ -47,13 +49,13 @@ function kill(t, why) { workers.get(t)?.terminate(); workers.delete(t); t.log.pu
 function submit(spec) {
   const job = cluster.submit(spec, now());
   job.finished = new Promise(r => { job.resolve = r; });
-  step(); return job;
+  log("cluster.submit", `job ${job.id}, ${job.name}, ${plural(job.array, "task")}`); step(); return job;
 }
 function step() {
   const { started, timedOut } = cluster.tick(now());
   timedOut.forEach(t => kill(t, "cancelled: the task reached its time limit"));
   started.forEach(startTask);
-  for (const j of cluster.jobs) if (!j.closed && !j.tasks.some(t => ACTIVE.has(t.state))) { j.closed = true; j.result = collect(j); j.resolve(j); }
+  for (const j of cluster.jobs) if (!j.closed && !j.tasks.some(t => ACTIVE.has(t.state))) { j.closed = true; j.result = collect(j); j.summary = summary(j); const s = Cluster.state(j); log("cluster.job", `job ${j.id} ${s.toLowerCase()}`, (now() - j.submitted) * 1000, s === "COMPLETED" || s === "CANCELLED"); if (j.result) remember(j.summary, `A tool returned it, job ${j.id}`); j.resolve(j); }
   draw();
 }
 setInterval(() => { if (cluster.tasks().some(t => ACTIVE.has(t.state))) step(); }, 200);
@@ -76,8 +78,15 @@ function groupDiff() {
   return M;
 }
 let diffCache;
+function summary(j) {                             // one line, for memory, notes and combined reports
+  const r = j.result; if (!r) return "No result: no task finished.";
+  if (j.kind === "predict") return `Connectivity ${r.p < .05 && r.observed > 0 ? "predicts" : "does not reliably predict"} ${SCORES[j.target]}${r.controlAge ? " beyond age" : ""} (r = ${num(r.observed)}, ${ptxt(r.p, r.n)})`;
+  return `${r.sig} of ${EDGES} connections ${j.kind === "groups" ? "differ between children and adults" : "change with age in children"} (strongest: ${pairName(r.edges[0])})`;
+}
+const report = j => `# Job ${j.id}: ${j.name}\n\n**${j.summary}.**\n\n- Data: [[Demo dataset]], OpenNeuro ds000228 (CC0)\n- Shuffles: ${int(j.result.n)}\n- Array tasks: ${j.tasks.length}\n- Method: [[Connectivity basics]]\n\n## Caveats\n\n- ${j.kind === "age" ? "Different children at different ages, not the same children over time." : j.kind === "groups" ? "Children and adults can also differ in head motion." : "A small sample gives an uncertain estimate."}\n- Demonstration only.`;
 
-function resultHTML(job, width) {
+const resultHTML = (job, width) => resultBody(job, width) + (job.result ? `<div class="acts"><button class="small" data-save="${job.id}">Save to notes</button></div>` : "");
+function resultBody(job, width) {
   const r = job.result, w = Math.max(260, Math.min(480, width > 730 ? (width - 18) / 2 : width));
   if (!r) return `<p>No task finished, so there is no result. ${job.tasks.some(t => t.state === "TIMEOUT") ? "Raise the time limit or lower the shuffles per task." : ""}</p>`;
   const part = r.partial ? `<p class="muted">Some tasks did not finish. This uses the ${int(r.n)} shuffles that did.</p>` : "";
@@ -156,6 +165,8 @@ const QUESTIONS = [
     plan: "This needs the cluster. I'll train a model on 741 brain connections to guess each child's theory-of-mind score, with age removed first. Then I'll repeat it with the scores shuffled to see what chance looks like." },
   { q: "Which connections differ between children and adults?", m: /differ|compare|versus|\bvs\b|connect/i, job: { kind: "groups", array: 16, perms: 20000, mem: 2, time: 60 },
     plan: "This needs the cluster. I'll compare all 741 connections, then shuffle who counts as a child or an adult thousands of times to find out how big a difference chance alone can produce." },
+  { q: "Run three analyses in parallel and combine them", m: /parallel|three|agents|team|combine/i, team: [["groups", "", "Which connections differ between children and adults?"], ["age", "", "Which connections change with age in children?"], ["predict", "false_belief", "Can connectivity predict false-belief understanding, beyond age?"]],
+    plan: "I'll give three workers one question each. They share the mini cluster, work at the same time and report back, and I'll combine their answers." },
   { q: "Does theory of mind improve with age?", m: /theory of mind|tom\b|older|improve|\bage\b/i, go: () => {
     const p = kidsWith("tom"), r = spearman(p.map(q => q.years), p.map(q => q.tom));
     return { steps: ["Joined ages and scores for the children", "Computed a rank correlation"], body: w => `<p><b>Yes.</b> Across ${p.length} children aged 3 to 12, older children score higher (Spearman r = ${num(r)}). That is why later analyses remove age first.</p><figure><figcaption>Theory-of-mind score by age</figcaption>${scoreChart("tom", Math.min(w, 620))}</figure><p class="fine">These are different children at each age, not the same children over time.</p>` };
@@ -167,16 +178,28 @@ const QUESTIONS = [
 ];
 function ask(text) {
   text = text.trim(); if (!text) return;
-  const hit = QUESTIONS.find(q => q.q === text) || QUESTIONS.find(q => q.m.test(text)), m = { text, id: msgs.length };
-  if (!hit) m.body = () => `<p>This demo only knows a few questions, because no language model is running. Try one of the suggestions below. The full app handles open questions.</p>`;
+  if (text[0] === "/" && command(text)) return;
+  const said = text.match(/^(?:please )?remember (?:that )?(.+)/i), recall = /what do you remember|what do you know about me/i.test(text), plan = /^(?:add|schedule)\b/i.test(text) && panels.P.planner.addEvent(text);
+  const hit = said || recall || plan ? null : QUESTIONS.find(q => q.q === text) || QUESTIONS.find(q => q.m.test(text)), m = { text, id: msgs.length };
+  if (said) { remember(said[1], "You said it"); log("memory.save", said[1]); Object.assign(m, { steps: ["Saved a fact"], body: () => `<p>I'll remember that. You can see or correct it in <a href="#memory">Memory</a>.</p>` }); }
+  else if (recall) { const f = facts().filter(x => !x.retired).map(x => `<li>${esc(x.text)} <span class="muted">(${esc(x.how.toLowerCase())})</span></li>`).join(""); m.steps = ["Searched memory"]; m.body = () => f ? `<ul>${f}</ul>` : `<p>Nothing yet. Tell me something with “remember that…”.</p>`; }
+  else if (plan) { m.steps = ["Added a calendar event"]; m.body = () => `<p>Added <b>${esc(plan.title)}</b> for ${esc(panels.P.planner.fmt({ at: plan.date.getTime(), timed: plan.timed }))}. It's in your <a href="#planner">calendar</a>.</p>`; }
+  else if (!hit) m.body = () => `<p>This demo only knows a few questions, because no language model is running. Try a suggestion below, type <code>/</code> for commands, or see <a href="#abilities">everything it can do</a>. The full app handles open questions.</p>`;
   else if (hit.job) Object.assign(m, { spec: { ...hit.job, name: jobName(hit.job.kind, hit.job.target || "") }, plan: hit.plan, steps: ["Found connectivity for 155 people, 39 regions each", "Wrote a job script"], phase: "ask" });
-  else Object.assign(m, hit.go());
+  else if (hit.team) Object.assign(m, { team: hit.team.map(([kind, target, brief]) => ({ brief, spec: { kind, target, name: jobName(kind, target), array: 4, perms: kind === "predict" ? 250 : 20000, mem: 2, time: 60 } })), plan: hit.plan, steps: ["Wrote a brief for each worker"], phase: "team" });
+  else { const t = performance.now(); Object.assign(m, hit.go()); log("catalog.query", text, performance.now() - t); }
   msgs.push(m); draw();
   $("log").lastElementChild?.previousElementSibling?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 }
 function botHTML(m, w) {
   let steps = (m.steps || []).map(s => `<li>${s}</li>`), h = m.plan ? `<p>${m.plan}</p>` : "";
   if (m.phase === "ask") h += `<div class="card"><pre>${esc(scriptFor(m.spec))}</pre><div class="acts"><button class="go" data-run="${m.id}">Approve and run</button><button data-decline="${m.id}">Don't run</button></div>${m.error ? `<p class="err">${esc(m.error)}</p>` : ""}</div>`;
+  if (m.phase === "team") h += `<div class="card"><ul class="list">${m.team.map((t, i) => `<li><span><b>Worker ${i + 1}</b><br>${esc(t.brief)}</span></li>`).join("")}</ul><div class="acts"><button class="go" data-team="${m.id}">Approve and run all three</button><button data-decline="${m.id}">Don't run</button></div>${m.error ? `<p class="err">${esc(m.error)}</p>` : ""}</div>`;
+  if (m.phase === "teamrun") {
+    const left = m.team.filter(t => t.job && !t.job.closed).length;
+    steps.push(`<li${left ? ' class="now"' : ""}>${left ? `${left} of 3 workers still running` : "All three workers reported back"}</li>`);
+    h += `<div class="card"><ul class="list">${m.team.map((t, i) => `<li><span><b>Worker ${i + 1}</b>: ${esc(t.brief)}<br>${t.job.closed ? `${esc(t.job.summary)}${t.job.result ? "." : ""}` : `<span class="muted">${stateTag(Cluster.state(t.job))}, ${Math.round(progress(t.job) * 100)}%</span>`}</span><button class="small" data-goto="${t.job.id}">${t.job.closed ? "Full result" : "Watch"}</button></li>`).join("")}</ul></div>` + (left || m.team.some(t => !t.job.result) ? "" : `<p><b>Together:</b> connectivity clearly separates children from adults, and some connections shift with age within childhood. Whether it says anything about an individual child's abilities beyond their age is a much harder question, and Worker 3 tried just one of six possible scores, so its answer needs confirming in new data.</p>`);
+  }
   if (m.phase === "declined") h += `<p class="muted">Not run. Nothing was submitted.</p>`;
   if (m.job) {
     const j = m.job, s = Cluster.state(j), c = counts(j), done = !ACTIVE.has(s);
@@ -185,15 +208,17 @@ function botHTML(m, w) {
     else h += `<div>${resultHTML(j, w)}</div>`;
   }
   if (m.body) h += m.body(w);
+  if (m.body || m.job?.closed || m.phase === "teamrun" && m.team.every(t => t.job.closed)) h += `<div class="acts"><button class="small" data-say="${m.id}">Read aloud</button></div>`;
   return (steps.length ? `<ul class="steps">${steps.join("")}</ul>` : "") + h;
 }
+const log_el = i => $("log").children[i * 2 + 1];
 function drawChat() {
   const log = $("log"), w = Math.min(820, log.clientWidth);
   if (log.childElementCount !== msgs.length * 2) {
     if (log.querySelector(":scope>p")) log.textContent = "";
     for (let i = log.childElementCount / 2; i < msgs.length; i++) { const a = document.createElement("div"), b = document.createElement("div"); a.className = "you"; a.textContent = msgs[i].text; b.className = "bot"; log.append(a, b); }
   }
-  msgs.forEach((m, i) => { const frozen = !m.job || m.job.closed, key = `${w}|${m.phase}|${m.error || ""}|${frozen}`; if (frozen && m.drawn === key) return; m.drawn = key; patch(log.children[i * 2 + 1], botHTML(m, w)); });
+  msgs.forEach((m, i) => { const frozen = (!m.job || m.job.closed) && (m.phase !== "teamrun" || m.team.every(t => t.job.closed)), key = `${w}|${m.phase}|${m.error || ""}|${frozen}`; if (frozen && m.drawn === key) return; m.drawn = key; patch(log.children[i * 2 + 1], botHTML(m, w)); });
 }
 
 // ── Data and brain pages ────────────────────────────────────────────────────
@@ -223,18 +248,27 @@ function drawGrowth() {
 }
 
 // ── Page wiring ─────────────────────────────────────────────────────────────
-const PAGES = ["chat", "cluster", "data", "brain", "how"];
+const NAV = [["", [["chat", "Chat"], ["abilities", "All abilities"]]], ["Research", [["papers", "Papers"], ["research", "Deep Research"], ["notes", "Notes and graph"]]], ["Data", [["data", "Datasets"], ["cohort", "Cohort"], ["brain", "Brain"], ["models", "Model shop"]]], ["Compute", [["cluster", "Cluster"], ["notebook", "Notebook"]]], ["Workspace", [["planner", "Calendar and tickets"], ["memory", "Memory"], ["activity", "Activity"], ["code", "Code and GitHub"], ["how", "How it works"]]]];
+const PAGES = NAV.flatMap(([, l]) => l.map(([id]) => id)), COMMANDS = { graph: "notes", vault: "notes", nv: "brain", atlas: "brain", surf: "brain", shop: "models", norm: "cohort", calendar: "planner", tickets: "planner", errors: "activity", flow: "activity", agents: "activity", codegraph: "code", github: "code", toolmenu: "abilities", help: "abilities", datasets: "data" };
+function command(text) {
+  const [, c, rest] = text.match(/^\/(\S*)\s*(.*)$/s) || [], name = c.toLowerCase(), to = COMMANDS[name] || (PAGES.includes(name) ? name : "");
+  if (name === "deepresearch") { location.hash = "research"; if (rest) panels.P.research.start(rest); return true; }
+  if (name === "search") { location.hash = "papers"; if (rest) panels.P.papers.search(rest); return true; }
+  if (name === "ticket" && rest) { panels.P.planner.addTicket(rest); location.hash = "planner"; return true; }
+  if (!to) return false; location.hash = to; return true;
+}
 const page = () => PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "chat";
 function draw() {
   if (!D) return; const p = page();
-  if (p === "chat") drawChat(); else if (p === "cluster") drawCluster(now()); else if (p === "data") drawData(); else if (p === "brain") { drawSlices(); drawGrowth(); }
+  if (p === "chat") drawChat(); else if (p === "cluster") drawCluster(now()); else if (p === "data") drawData(); else if (p === "brain") { drawSlices(); drawGrowth(); panels.three.show(); } else panels.P[p]?.draw?.($(p));
   const busy = cluster.nodes.reduce((s, n) => s + cluster.load(n).cpus, 0);
   patch($("mini"), Array.from({ length: 8 }, (_, i) => `<i${i < busy ? ' class="on"' : ""}></i>`).join("") + `<br>${busy} of 8 CPUs busy`);
 }
 function route(scroll = true) {
   const p = page(); PAGES.forEach(x => { $(x).hidden = x !== p; });
   document.querySelectorAll(".links a").forEach(a => a.hash === "#" + p ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  if (scroll) scrollTo(0, 0); draw();
+  $("jump").value = p; voice.stop();
+  if (scroll) scrollTo(0, 0); draw(); if (D) panels.P[p]?.show?.($(p));
 }
 addEventListener("hashchange", () => route());
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(draw, 120); });
@@ -243,6 +277,10 @@ document.addEventListener("click", e => {
   if (d.ask) ask(QUESTIONS[d.ask].q);
   if (d.run) { const m = msgs[d.run]; try { m.job = submit(m.spec); m.phase = "run"; m.error = ""; } catch (err) { m.error = err.message; } draw(); }
   if (d.decline) { msgs[d.decline].phase = "declined"; draw(); }
+  if (d.team) { const m = msgs[d.team]; try { m.team.forEach(t => { t.job = submit(t.spec); }); m.phase = "teamrun"; m.error = ""; } catch (err) { m.team.forEach(t => { if (t.job) { cluster.cancel(t.job, now()).forEach(x => kill(x, "cancelled")); t.job = null; } }); m.error = err.message; } draw(); }
+  if (d.goto) { selected = +d.goto; location.hash = "cluster"; setTimeout(() => $("job" + selected)?.scrollIntoView({ block: "start" }), 60); }
+  if (d.save) { const j = cluster.jobs.find(x => x.id === +d.save), n = `Job ${j.id} ${j.name}`; saveNote(n, report(j)); panels.openNote(n); location.hash = "notes"; }
+  if (d.say) { if (voice.on) voice.stop(); else { const p = [...log_el(d.say).querySelectorAll(":scope>p:not(.fine),:scope>div>p,:scope>ul:not(.steps) li")].map(x => x.textContent.trim()).filter(Boolean), why = voice.start(p); if (why) { tip.hidden = false; tip.textContent = why; tip.style.left = "16px"; tip.style.top = "16px"; } } }
   if (d.cancel) { const j = cluster.jobs.find(x => x.id === +d.cancel); cluster.cancel(j, now()).forEach(t => kill(t, "cancelled by you")); step(); }
   if (d.view) { selected = +d.view; draw(); $("job" + selected)?.scrollIntoView({ block: "start" }); }
 });
@@ -263,6 +301,9 @@ $("jobform").addEventListener("submit", e => {
 
 const opts = (el, o) => { el.innerHTML = o.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(""); };
 async function load(path, as) { const r = await fetch(new URL("../data/" + path, import.meta.url)); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return r[as](); }
+$("links").innerHTML = NAV.map(([g, l]) => (g ? `<span class="navg">${g}</span>` : "") + l.map(([id, t]) => `<a href="#${id}">${t}</a>`).join("")).join("");
+$("jump").innerHTML = NAV.map(([g, l]) => `<optgroup label="${g || "Start"}">${l.map(([id, t]) => `<option value="${id}">${t}</option>`).join("")}</optgroup>`).join("");
+$("jump").addEventListener("change", () => { location.hash = $("jump").value; });
 (async () => {
   route();
   try {
@@ -279,6 +320,10 @@ async function load(path, as) { const r = await fetch(new URL("../data/" + path,
     $("sl" + i).addEventListener("input", e => { at[a.s] = +e.target.value; drawSlices(); });
     $("cv" + i).addEventListener("click", e => { const b = e.target.getBoundingClientRect(), W = scan.shape[a.u], H = scan.shape[a.v]; at[a.u] = Math.min(W - 1, Math.max(0, Math.floor((e.clientX - b.left) / b.width * W))); at[a.v] = Math.min(H - 1, Math.max(0, H - 1 - Math.floor((e.clientY - b.top) / b.height * H))); drawSlices(); });
   });
+  panels = makePanels({ D, Z, atlas, SCORES, morphInto: patch, go: p => { location.hash = p; } });
+  for (const [id, p] of Object.entries(panels.P)) { $(id).innerHTML = p.html; p.mount?.($(id)); }
+  remember(`The demo dataset has ${D.people.length} people`, "A tool returned it, from the catalog");
+  $("cmds").innerHTML = ["deepresearch", "search", "ticket", ...PAGES, ...Object.keys(COMMANDS)].sort().map(c => `<option value="/${c}">`).join("");
   $("chips").innerHTML = QUESTIONS.map((q, i) => `<button data-ask="${i}">${esc(q.q)}</button>`).join("");
   syncForm();
   ask(QUESTIONS[0].q); ask(QUESTIONS[1].q); scrollTo(0, 0); route(false);

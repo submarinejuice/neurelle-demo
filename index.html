@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://eutils.ncbi.nlm.nih.gov https://icite.od.nih.gov https://api.crossref.org https://api.github.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Neurelle demo</title>
 <meta name="description" content="Ask questions of public brain-imaging data and run real permutation tests on a small simulated cluster, all in your browser.">
 <link rel="icon" href="icon.svg">
@@ -12,9 +12,8 @@
 <body>
 <nav id="nav" aria-label="Sections">
   <a class="brand" href="#chat"><img src="icon.svg" alt="" width="28" height="28"><span>Neurelle <small>demo</small></span></a>
-  <div class="links">
-    <a href="#chat">Chat</a><a href="#cluster">Cluster</a><a href="#data">Data</a><a href="#brain">Brain</a><a href="#how">How it works</a>
-  </div>
+  <div class="links" id="links"></div>
+  <label class="sr" for="jump">Go to</label><select id="jump"></select>
   <a class="mini" href="#cluster" aria-label="Open the cluster"><span id="mini"></span></a>
 </nav>
 <main>
@@ -22,8 +21,8 @@
     <div id="log" aria-live="polite"><p class="muted">Loading the public datasets…</p></div>
     <div class="ask">
       <div id="chips" class="chips"></div>
-      <form id="askform"><label class="sr" for="q">Ask a question</label><input id="q" autocomplete="off" placeholder="Ask about the demo data"><button class="go">Ask</button></form>
-      <p class="fine">Scripted demo: no language model runs here. Every number is computed in your browser from public data.</p>
+      <form id="askform"><label class="sr" for="q">Ask a question</label><input id="q" autocomplete="off" placeholder="Ask about the data, or type / for commands" list="cmds"><datalist id="cmds"></datalist><button class="go">Ask</button></form>
+      <p class="fine">Scripted demo: no language model runs here. Numbers are computed in your browser from public data.</p>
     </div>
   </section>
 
@@ -57,8 +56,8 @@
     <header><h1>Data</h1><p>Three public sources, reduced to what a browser needs. No private or thesis data is here.</p></header>
     <div class="panel"><div class="scroll"><table class="stack"><thead><tr><th>Dataset</th><th>What it is</th><th>In this demo</th><th>License</th></tr></thead><tbody>
       <tr><td data-l="Dataset"><a href="https://openneuro.org/datasets/ds000228">OpenNeuro ds000228</a></td><td data-l="What it is">fMRI of 122 children and 33 adults watching a short film, with cognitive scores</td><td data-l="In this demo">Connectivity, ages, scores and one defaced scan</td><td data-l="License">CC0</td></tr>
-      <tr><td data-l="Dataset"><a href="https://doi.org/10.1101/251512">dHCP volumetric atlas</a></td><td data-l="What it is">Average newborn brain, week by week (Schuh et al. 2018)</td><td data-l="In this demo">Structure volumes, 36 to 44 weeks</td><td data-l="License">CC BY 4.0</td></tr>
-      <tr><td data-l="Dataset"><a href="https://doi.org/10.1007/978-3-642-22092-0_46">MSDL atlas</a></td><td data-l="What it is">39 brain regions (Varoquaux et al. 2011)</td><td data-l="In this demo">Region and network names only</td><td data-l="License">Cited, not redistributed</td></tr>
+      <tr><td data-l="Dataset"><a href="https://doi.org/10.1101/251512">dHCP volumetric atlas</a></td><td data-l="What it is">Average newborn brain, week by week (Schuh et al. 2018)</td><td data-l="In this demo">Structure volumes at 36 to 44 weeks and a simplified 3D surface</td><td data-l="License">CC BY 4.0</td></tr>
+      <tr><td data-l="Dataset"><a href="https://doi.org/10.1007/978-3-642-22092-0_46">MSDL atlas</a></td><td data-l="What it is">39 brain regions (Varoquaux et al. 2011)</td><td data-l="In this demo">Region names, networks and center points</td><td data-l="License">Cited, not redistributed</td></tr>
     </tbody></table></div></div>
     <div class="panel"><h2>Count participants</h2>
       <div class="controls"><div><label for="by">Group by</label><select id="by"><option value="group">Child or adult</option><option value="sex">Sex</option><option value="ageyear">Age in years</option></select></div>
@@ -73,20 +72,34 @@
     <header><h1>Brain</h1><p>One public T1-weighted scan (ds000228, sub-pixar092) at 2 mm. The face was removed by the dataset's authors. Click a slice to move the crosshair.</p></header>
     <div class="slices" id="slices"></div>
     <p class="fine">For demonstration only. Not for diagnosis.</p>
+    <div class="two"><div class="panel"><h2>Newborn brain in 3D</h2><label for="atlasgroup">Show</label><select id="atlasgroup"></select><canvas id="atlas3d" class="gl" aria-label="3D newborn brain atlas. Arrow keys turn it."></canvas><p id="atlasinfo" class="muted" role="status">Loading the atlas…</p></div>
+    <div class="panel"><h2>Connectome in 3D</h2><label for="netkind">Show</label><select id="netkind"><option value="diff">Adults minus children</option><option value="child">Children, average</option><option value="adult">Adults, average</option></select><canvas id="net3d" class="gl" aria-label="3D connectome. Arrow keys turn it."></canvas><label for="netn">Connections drawn</label><input id="netn" type="range" min="5" max="150" value="45"><p id="nettext" class="muted">Blue: stronger in adults. Pink: stronger in children.</p></div></div>
     <div class="panel"><h2>How newborn structures grow</h2>
       <div class="controls"><div><label for="struct">Structure</label><select id="struct"></select></div></div>
       <div id="growth"></div></div>
   </section>
 
+  <section id="abilities" hidden></section>
+  <section id="papers" hidden></section>
+  <section id="research" hidden></section>
+  <section id="notes" hidden></section>
+  <section id="cohort" hidden></section>
+  <section id="models" hidden></section>
+  <section id="notebook" hidden></section>
+  <section id="planner" hidden></section>
+  <section id="memory" hidden></section>
+  <section id="activity" hidden></section>
+  <section id="code" hidden></section>
+
   <section id="how" hidden>
     <header><h1>How it works</h1><p>Neurelle takes a question in plain English, picks a tool, runs the analysis where the data lives and explains the result, including when the answer is "this could be chance".</p></header>
     <ol class="flow"><li><b>Ask</b><span>A question in plain English</span></li><li><b>Look up</b><span>Find the right data in a file catalog</span></li><li><b>Propose</b><span>Show the job script before it runs</span></li><li><b>Compute</b><span>Queue it on the cluster as an array job</span></li><li><b>Explain</b><span>Numbers, a figure and the caveats</span></li></ol>
     <div class="panel"><div class="scroll"><table class="stack"><thead><tr><th>Part</th><th>In this demo</th><th>In the full app</th></tr></thead><tbody>
-      <tr><td data-l="Part">Understanding questions</td><td data-l="In this demo">Five scripted questions, matched by keyword</td><td data-l="In the full app">Claude and local open models choose from a large set of tools</td></tr>
+      <tr><td data-l="Part">Understanding questions</td><td data-l="In this demo">Scripted questions and slash commands</td><td data-l="In the full app">Claude and local open models choose from a large set of tools</td></tr>
       <tr><td data-l="Part">Cluster</td><td data-l="In this demo">Simulated scheduler, real work in Web Workers</td><td data-l="In the full app">Slurm jobs on a university research cluster</td></tr>
       <tr><td data-l="Part">Analysis</td><td data-l="In this demo">JavaScript, tested against the Python version</td><td data-l="In the full app">Python: NumPy, SciPy, scikit-learn, nilearn</td></tr>
       <tr><td data-l="Part">Data</td><td data-l="In this demo">Public datasets only</td><td data-l="In the full app">A large neonatal imaging study under a data-use agreement</td></tr>
-      <tr><td data-l="Part">Privacy</td><td data-l="In this demo">Nothing you type leaves this page</td><td data-l="In the full app">Runs on the researcher's own computer</td></tr>
+      <tr><td data-l="Part">Privacy</td><td data-l="In this demo">Paper searches go to PubMed, iCite and Crossref, and repository lookups to GitHub. Everything else stays in your browser</td><td data-l="In the full app">Runs on the researcher's own computer, with private data kept off cloud models</td></tr>
     </tbody></table></div></div>
     <div class="panel prose"><h2>How the statistics work</h2>
       <p>Each job shuffles the labels thousands of times and repeats the whole analysis. If the real result beats nearly every shuffled one, it is unlikely to be luck.</p>
